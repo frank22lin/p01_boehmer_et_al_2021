@@ -148,8 +148,16 @@ else:
     defaults["STATA_EXE"] = get_stata_exe()
 
 ## Dates
-defaults["START_DATE"] = datetime.strptime("1913-01-01", "%Y-%m-%d")
-defaults["END_DATE"] = datetime.strptime("2024-12-31", "%Y-%m-%d")
+# Full pipeline window: the paper's sample (2010-2015) plus the update.
+# END_DATE is capped by CRSP daily coverage on WRDS (through 2025-12-31).
+defaults["START_DATE"] = datetime.strptime("2010-01-01", "%Y-%m-%d")
+defaults["END_DATE"] = datetime.strptime("2025-12-31", "%Y-%m-%d")
+# The paper's sample: January 3, 2010 to December 31, 2015 (BJZZ, Section I.A).
+defaults["PAPER_START_DATE"] = datetime.strptime("2010-01-01", "%Y-%m-%d")
+defaults["PAPER_END_DATE"] = datetime.strptime("2015-12-31", "%Y-%m-%d")
+# Parallel WRDS connections used by the TAQ pull.
+# WRDS appears to drop sessions when a user holds too many at once; keep this modest.
+defaults["TAQ_N_WORKERS"] = 4
 
 
 ## File paths

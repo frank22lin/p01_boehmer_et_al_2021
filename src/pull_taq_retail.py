@@ -1,13 +1,18 @@
 """Pull daily TAQ retail aggregates from WRDS, one stock-day row per symbol.
 
-Each trading day is classified and aggregated on the WRDS server with
-:func:`retail_classification.daily_aggregation_sql`, so only ~10k rows per day
-are transferred, never the raw trades. Days are written to
+Each trading day is grouped by symbol, Z bin and odd lot on the WRDS server
+(:func:`retail_classification.daily_aggregation_sql`), so ~100k small rows per
+day are transferred, never the raw trades; :func:`widen_bins` reshapes them. Days are written to
 
     DATA_DIR/taq_retail/YYYY/YYYYMMDD.parquet
 
-The pull is resumable (existing days are skipped) and runs several WRDS
-connections in parallel.
+Each row has the totals and Z-bin columns in
+``retail_classification.AGG_COLUMNS``; the BJZZ buy/sell measures are derived
+from the bins later (``retail_measures``).
+
+The pull is resumable and runs several WRDS connections in parallel. A saved
+day is skipped only if it has every column in ``AGG_COLUMNS``, so files from an
+older version of the pull are refetched automatically.
 
 Examples
 --------
@@ -37,7 +42,7 @@ from pathlib import Path
 import polars as pl
 import wrds
 
-from retail_classification import daily_aggregation_sql
+from retail_classification import AGG_COLUMNS, daily_aggregation_sql, widen_bins
 from settings import config
 from wrds_utils import as_date, connect, mark_complete
 
@@ -93,6 +98,16 @@ def day_path(day: str, out_dir: Path = TAQ_DIR) -> Path:
     return out_dir / day[:4] / f"{day}.parquet"
 
 
+def is_current(path: Path) -> bool:
+    """True if ``path`` exists and has every column the current pull writes."""
+    if not path.exists():
+        return False
+    try:
+        return set(AGG_COLUMNS) <= set(pl.read_parquet_schema(path))
+    except Exception:  # noqa: BLE001 - an unreadable file is refetched
+        return False
+
+
 def pull_one_day(day: str, out_dir: Path = TAQ_DIR, symbols=None, retries: int = 7):
     """Pull and save one day. Returns (day, n_rows, seconds)."""
     path = day_path(day, out_dir)
@@ -101,13 +116,16 @@ def pull_one_day(day: str, out_dir: Path = TAQ_DIR, symbols=None, retries: int =
         try:
             t0 = time.time()
             df = _connection().raw_sql(sql, date_cols=["date"])
-            out = pl.from_pandas(df).with_columns(
+            long = pl.from_pandas(df).with_columns(
                 pl.col("date").cast(pl.Date),
                 pl.col("permno").cast(pl.Int64),
                 pl.col("sym_root").cast(pl.Utf8),
                 pl.col("sym_suffix").cast(pl.Utf8),
-                pl.exclude("date", "permno", "sym_root", "sym_suffix").cast(pl.Int64),
+                pl.col("zbin").cast(pl.Int64),
+                pl.col("odd").cast(pl.Boolean),
+                pl.col("n", "shares").cast(pl.Int64),
             )
+            out = widen_bins(long)
             path.parent.mkdir(parents=True, exist_ok=True)
             tmp = path.with_suffix(".parquet.tmp")
             out.write_parquet(tmp)
@@ -130,7 +148,7 @@ def pull_taq_retail(start=START_DATE, end=END_DATE, out_dir=TAQ_DIR, symbols=Non
     """Pull every missing day in [start, end] in parallel."""
     out_dir = Path(out_dir)
     days = list_taq_days(start, end)
-    todo = [d for d in days if overwrite or not day_path(d, out_dir).exists()]
+    todo = [d for d in days if overwrite or not is_current(day_path(d, out_dir))]
     log.info("%d TAQ days in range, %d to pull, %d workers", len(days), len(todo), workers)
     failed, t_start = [], time.time()
     pool = ThreadPoolExecutor(max_workers=workers)

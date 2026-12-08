@@ -5,31 +5,162 @@ p01_boehmer_et_al_2021
 
 Replication and extension of Boehmer, Jones, Zhang, and Zhang (2021), Tracking Retail Investor Activity
 
-## Quick Start
+## Data pipeline
 
-The quickest way to run code in this repo is to use the following steps.
+The pipeline implements the Boehmer, Jones, Zhang, and Zhang (2021) retail
+trade classification on daily TAQ and builds a stock-day panel of retail
+order flow for 2010-2025. The paper's sample is 2010-2015; 2016-2025 is the update.
+See `PROBLEM_STATEMENT.md` for the tasks.
 
-You must have TexLive (or another LaTeX distribution) installed on your computer and available in your path.
-You can do this by downloading and installing it from here ([windows](https://tug.org/texlive/windows.html#install)
-and [mac](https://tug.org/mactex/mactex-download.html) installers).
+### 1. Setup
 
-
-First, create a virtual environment and activate it:
 ```bash
-python -m venv .venv
-source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-```
-Then install the dependencies:
-```bash
-pip install -r requirements.txt
+python -m venv .venv            # or: uv venv .venv --python 3.12
+source .venv/bin/activate       # Windows: .venv\Scripts\activate
+pip install -r requirements.txt # or: uv pip install -r requirements.txt
 ```
 
-Finally, run the project tasks:
-```bash
-doit
-```
-And that's it!
+**WRDS credentials.** You need your own WRDS account with access to TAQ
+(millisecond), CRSP, Compustat, I/B/E/S, and Fama-French.
 
+1. Copy `.env.example` to `.env` and set `WRDS_USERNAME=<your WRDS username>`.
+2. Create `~/.pgpass` so pulls never prompt for a password. It holds one line,
+   and the file must be readable only by you:
+   ```
+   wrds-pgdata.wharton.upenn.edu:9737:wrds:<username>:<password>
+   ```
+   ```bash
+   chmod 600 ~/.pgpass
+   ```
+   On Windows the file is `%APPDATA%\postgresql\pgpass.conf` (same line format).
+   Alternatively, run `python -c "import wrds; wrds.Connection().create_pgpass_file()"`
+   once and answer the prompts.
+
+Check the connection:
+
+```bash
+python -c "import sys; sys.path.insert(0,'src'); from wrds_utils import connect; connect().close(); print('ok')"
+```
+
+### 2. Run
+
+```bash
+doit            # all pulls, then link, panel, exhibits, and tests (in order)
+doit list       # see the tasks
+```
+
+Each pull is **resumable**: rerunning skips anything already on disk.
+`doit` runs the TAQ pull in the foreground, which takes most of a day. For an
+unattended run that rides out network drops, run it separately first:
+
+```bash
+scripts/pull_taq_resumable.sh                                   # 2010-2025
+scripts/pull_taq_resumable.sh --start 2010-01-01 --end 2015-12-31  # paper sample only
+tail -f _data/pull_taq_retail.log                               # progress
+```
+
+On macOS this keeps the machine awake with `caffeinate`. Keep the machine
+plugged in with the lid open: closing the lid still sleeps it.
+
+| Step (`doit` task) | Script | Time | Output (`_data/` unless noted) |
+|---|---|---|---|
+| `pull:crsp_daily` | `pull_crsp_daily.py` | ~10 min | `crsp_daily/YYYY.parquet` (~470 MB) |
+| `pull:taq_retail` | `pull_taq_retail.py` | **~4 h for 2010-2015; ~20-25 h for 2010-2025** | `taq_retail/YYYY/YYYYMMDD.parquet` (~1-1.4 GB) |
+| `pull:taq_master` | `pull_taq_master.py` | ~40 min | `taq_master/`, `crsp_secinfo`, `taqmclink_2014/2024`, `taq_tick_pilot` |
+| `pull:fama_french`, `pull:compustat`, `pull:ibes` | `pull_*.py` | ~5 min total | factor, announcement, book-equity, link files |
+| `cusip_link` | `build_taq_cusip_link.py` | ~1 min | `taq_cusip_link.parquet`, `_output/cusip_link_validation.csv` |
+| `retail_panel` | `build_retail_panel.py` | ~2 min | `retail_panel.parquet`, `_output/panel_attrition.csv` |
+| `retail_share_exhibits` | `retail_share_exhibits.py` | <1 min | `_output/retail_summary_stats.tex`, `retail_share_by_decile.tex`, `retail_share_timeseries.png` |
+
+You do not need the full TAQ pull to work on the paper sample. Pull 2010-2015
+of TAQ (`scripts/pull_taq_resumable.sh --start 2010-01-01 --end 2015-12-31`).
+Run the other pulls and the CUSIP link as usual (`doit pull:crsp_daily
+pull:taq_master cusip_link`). Then run
+`python src/build_retail_panel.py --start 2010-01-01 --end 2015-12-31`.
+Without `taq_cusip_link.parquet`, the panel falls back to the WRDS link alone
+and misses ~4% of stocks; it prints a warning when that happens.
+
+The CUSIP link matches TAQ symbols to master files with spaces removed
+(`CMCS A` = `CMCSA`). If two master symbols collapse to the same key on one
+day, the key maps to more than one PERMNO and is dropped as ambiguous rather
+than guessed.
+
+**Changing the window or the code.** Set `START_DATE` / `END_DATE`
+(YYYY-MM-DD) in `.env` to change the sample window. `doit` then reruns the
+pulls, which fetch only what is missing. Pulls never refetch what is on disk.
+After changing *how* data are pulled (e.g. the SQL in
+`retail_classification.py`), refetch with `--overwrite`, e.g.
+`python src/pull_taq_retail.py --overwrite`. Ctrl-C stops a TAQ pull after the
+days in flight finish, and saved days are kept.
+
+**Windows.** `scripts/pull_taq_resumable.sh` needs bash (Git Bash or WSL). Or
+just rerun `python src/pull_taq_retail.py` until it reports no failed days.
+
+**WRDS limits.** WRDS dropped all of a user's sessions when one account held
+about 7 at once. The TAQ pull uses 4 connections (`TAQ_N_WORKERS` in
+`settings.py`, or `--workers`). Don't run two TAQ pulls on one account at the
+same time.
+
+### 3. How the data are built
+
+**Classification** (`retail_classification.py`, BJZZ Section I.B). For a TRF trade
+(TAQ `ex = 'D'`) at price P, let Z = 100 * mod(P, 0.01). It is a retail **sell**
+if 0 < Z < 0.4 and a retail **buy** if 0.6 < Z < 1. Round pennies and
+0.4 <= Z <= 0.6 are not classified. Both intervals are open, and Z is computed in
+exact integer units, because ordinary float arithmetic gets the boundaries wrong:
+`(10.006*100) % 1` is 0.6000000000000227, a false "buy". The classification and
+aggregation to stock-day run on the WRDS server (exact `numeric` prices). Only
+~10k rows per day are downloaded. Trades with `tr_corr = '00'` from 9:30-16:00
+are kept.
+
+**Sample** (`build_retail_panel.py`, BJZZ Section I.A):
+- CRSP common stocks (CIZ equivalent of share codes 10/11) on NYSE/Amex/Nasdaq
+- |price| >= $1 at the previous month-end
+- NYSE size deciles from firm-level market cap at the previous month-end
+- `mroibvol = (mrbvol - mrsvol) / (mrbvol + mrsvol)` and the same for trades;
+  null on days with no identified retail trades
+- `*_rl` columns exclude odd-lot retail trades, which appear on the tape only
+  from Dec 2013. `mroibvol_rl` is consistent through time. `retail_share_rl`
+  (and the "Round-lot retail only" figure line) divides by total volume, which
+  includes odd lots from Dec 2013: TAQ total odd-lot volume is not pulled.
+
+**Share classes.** Each share class (PERMNO) is its own stock, because order flow
+is per traded security (e.g. BRK.A vs BRK.B, GOOG vs GOOGL). Firm-level market
+cap (summed over the PERMCO) is used only for size deciles (`cap`; the
+security's own is `cap_sec`). A TAQ symbol-day linked to two PERMNOs is
+dropped, judged before any sample filter: the WRDS link maps the TDS symbol to
+both of its share classes on 519 days in 2010-2011. Key uniqueness is asserted
+for CRSP (permno, date), the monthly screens, the CUSIP link, and the final
+panel, so a join that duplicates rows fails loudly.
+
+**TAQ-CRSP link.** The WRDS daily link (`wrdsapps_link_crsp_taqm.taqmclink`)
+ends 2024-12-31 and misses ~4% of CRSP common stocks (2-3% of market cap) in
+every year, including Comcast (`CMCS A`). The panel uses the WRDS link where it
+exists. Elsewhere it uses a CUSIP link from the TAQ daily master files, matched
+on the symbol without spaces, using the latest master within 92 days (WRDS
+has no master files for up to 74 days at a time in 2010). `from_cusip` flags
+those stock-days (about 2.4% in every year). The CUSIP
+link agrees with the WRDS link on 99.9% of WRDS-linked symbol-days (see
+`_output/cusip_link_validation.csv`).
+
+### 4. Checks
+
+```bash
+pytest src                         # unit tests (hand-constructed prints, panel joins)
+RUN_WRDS_TESTS=1 pytest src        # + server-side SQL vs. Python on real TAQ trades
+```
+
+Against BJZZ Table I (2010-2015): `mroibvol` mean/sd -0.037/0.465 (paper
+-0.038/0.464), `mroibtrd` -0.031/0.434 (-0.032/0.437), and mean retail
+buy/sell volume 41.5k/41.4k shares (42.5k/42.4k). We have more stock-days than
+the paper (5.41M vs. "over 4.6 million"; ~3,590 vs. ~3,000 stocks per day),
+partly because the CUSIP link recovers stocks the WRDS link misses.
+
+## Project template
+
+The rest of this README describes the cookiecutter-chartbook template. The
+template's example tasks (notebook, LaTeX reports, chartbook site) are not part
+of the default `doit` run; run them by name.
 
 ### Other commands
 

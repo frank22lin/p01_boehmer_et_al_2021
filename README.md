@@ -65,7 +65,7 @@ plugged in with the lid open: closing the lid still sleeps it.
 | Step (`doit` task) | Script | Time | Output (`_data/` unless noted) |
 |---|---|---|---|
 | `pull:crsp_daily` | `pull_crsp_daily.py` | ~10 min | `crsp_daily/YYYY.parquet` (~470 MB) |
-| `pull:taq_retail` | `pull_taq_retail.py` | **~4 h for 2010-2015; ~20-25 h for 2010-2025** | `taq_retail/YYYY/YYYYMMDD.parquet` (~1-1.4 GB) |
+| `pull:taq_retail` | `pull_taq_retail.py` | **~3 h for 2010-2015; ~10-12 h for 2010-2025** (4 workers) | `taq_retail/YYYY/YYYYMMDD.parquet` (~1 MB per day, ~4 GB) |
 | `pull:taq_master` | `pull_taq_master.py` | ~40 min | `taq_master/`, `crsp_secinfo`, `taqmclink_2014/2024`, `taq_tick_pilot` |
 | `pull:fama_french`, `pull:compustat`, `pull:ibes` | `pull_*.py` | ~5 min total | factor, announcement, book-equity, link files |
 | `cusip_link` | `build_taq_cusip_link.py` | ~1 min | `taq_cusip_link.parquet`, `_output/cusip_link_validation.csv` |
@@ -108,10 +108,19 @@ same time.
 if 0 < Z < 0.4 and a retail **buy** if 0.6 < Z < 1. Round pennies and
 0.4 <= Z <= 0.6 are not classified. Both intervals are open, and Z is computed in
 exact integer units, because ordinary float arithmetic gets the boundaries wrong:
-`(10.006*100) % 1` is 0.6000000000000227, a false "buy". The classification and
-aggregation to stock-day run on the WRDS server (exact `numeric` prices). Only
-~10k rows per day are downloaded. Trades with `tr_corr = '00'` from 9:30-16:00
-are kept.
+`(10.006*100) % 1` is 0.6000000000000227, a false "buy". Trades with `tr_corr = '00'` from 9:30-16:00 are kept.
+
+**Z bins, so other cutoffs need no re-pull.** The WRDS server groups each day's
+trades by symbol, Z bin, and odd lot (exact `numeric` prices), and only these
+small totals are downloaded. Off-exchange trades fall into 12 bins: `z0`
+(round penny), `s1`..`s5` (Z in [0, 0.1) .. [0.4, 0.5)), `mid` (Z = 0.5), and
+`b5`..`b1` (Z in (0.5, 0.6] .. (0.9, 1)). Each bin has `_trd`, `_vol`,
+`_odd_trd` and `_odd_vol` columns. Sell bins include their lower edge and buy
+bins their upper edge, so a cutoff of c tenths of a cent is exact:
+`retail_measures(c)` in `retail_classification.py` sums `s1..sc` (sells,
+0 < Z < c/10) and `b1..bc` (buys, Z > 1 - c/10). The panel uses `c = 4` (BJZZ)
+and keeps the bin columns, so for example
+`panel.with_columns(retail_measures(3, suffix="_c3"))` gives the 0.3/0.7 rule.
 
 **Sample** (`build_retail_panel.py`, BJZZ Section I.A):
 - CRSP common stocks (CIZ equivalent of share codes 10/11) on NYSE/Amex/Nasdaq
@@ -119,10 +128,9 @@ are kept.
 - NYSE size deciles from firm-level market cap at the previous month-end
 - `mroibvol = (mrbvol - mrsvol) / (mrbvol + mrsvol)` and the same for trades;
   null on days with no identified retail trades
-- `*_rl` columns exclude odd-lot retail trades, which appear on the tape only
-  from Dec 2013. `mroibvol_rl` is consistent through time. `retail_share_rl`
-  (and the "Round-lot retail only" figure line) divides by total volume, which
-  includes odd lots from Dec 2013: TAQ total odd-lot volume is not pulled.
+- `*_rl` columns drop odd lots (< 100 shares), which appear on the tape only
+  from Dec 2013, from both the retail trades and total volume (`vol - odd_vol`).
+  They are consistent through time; the figure's "Round lots only" line uses them.
 
 **Share classes.** Each share class (PERMNO) is its own stock, because order flow
 is per traded security (e.g. BRK.A vs BRK.B, GOOG vs GOOGL). Firm-level market

@@ -35,11 +35,15 @@ Key uniqueness is asserted for CRSP (permno, date), the monthly screens, the
 CUSIP link and the final panel, so a join that duplicates rows raises an
 error instead.
 
+The pulled TAQ data hold Z-bin counts and volumes (see
+``retail_classification``). The BJZZ columns (``mrbvol`` etc.) are derived
+from the bins with the paper's cutoff, ``retail_measures(4)``. The bin columns
+stay in the panel, so other cutoffs can be computed from the panel directly,
+e.g. ``panel.with_columns(retail_measures(3, suffix="_c3"))``.
+
 Odd lots (< 100 shares) appear on the consolidated tape only from December
-2013. ``*_rl`` columns exclude odd-lot *retail* trades, so ``mroibvol_rl`` /
-``mroibtrd_rl`` are consistent through time. ``retail_share_rl`` still divides
-by total volume, which includes odd lots from Dec 2013 (total odd-lot volume
-is not pulled), so it dips slightly at that date.
+2013. ``*_rl`` columns drop odd lots from both the retail trades and the
+denominator (``vol - odd_vol``), giving series that are consistent through time.
 
 Outputs: DATA_DIR/retail_panel.parquet, OUTPUT_DIR/panel_attrition.csv
 """
@@ -56,7 +60,7 @@ from build_taq_cusip_link import LINK_PATH as CUSIP_LINK_PATH
 from build_taq_cusip_link import attach_cusip_permno
 from pull_crsp_daily import load_crsp_daily
 from pull_taq_retail import load_taq_retail
-from retail_classification import AGG_COLUMNS
+from retail_classification import AGG_COLUMNS, retail_measures
 from settings import config
 from wrds_utils import as_date, write_parquet_atomic
 
@@ -192,12 +196,14 @@ def build_retail_panel(start=START_DATE, end=END_DATE, data_dir=DATA_DIR, attrit
 
     screens = monthly_screens(crsp)
     assert_unique(screens, ["permno", "month"], "monthly screens")
-    taq_permno = taq_by_permno(taq, keep=crsp)
+    taq_permno = taq_by_permno(taq, keep=crsp).with_columns(retail_measures())
 
     b, s = pl.col("mrbvol"), pl.col("mrsvol")
     bt, st = pl.col("mrbtrd"), pl.col("mrstrd")
     rl_b = pl.col("mrbvol") - pl.col("odd_mrbvol")
     rl_s = pl.col("mrsvol") - pl.col("odd_mrsvol")
+    rl_bt = pl.col("mrbtrd") - pl.col("odd_mrbtrd")
+    rl_st = pl.col("mrstrd") - pl.col("odd_mrstrd")
 
     joined = taq_permno.join(crsp, on=["permno", "date"], how="inner")
     panel = (
@@ -211,9 +217,10 @@ def build_retail_panel(start=START_DATE, end=END_DATE, data_dir=DATA_DIR, attrit
             mroibvol=_ratio(b - s, b + s),
             mroibtrd=_ratio(bt - st, bt + st),
             mroibvol_rl=_ratio(rl_b - rl_s, rl_b + rl_s),
+            mroibtrd_rl=_ratio(rl_bt - rl_st, rl_bt + rl_st),
             retail_vol=b + s,
             retail_share=_ratio(b + s, pl.col("vol")),
-            retail_share_rl=_ratio(rl_b + rl_s, pl.col("vol")),
+            retail_share_rl=_ratio(rl_b + rl_s, pl.col("vol") - pl.col("odd_vol")),
             retail_trd_share=_ratio(bt + st, pl.col("trd")),
             offex_share=_ratio(pl.col("offex_vol"), pl.col("vol")),
             subpenny_share=_ratio(pl.col("subpenny_vol"), pl.col("vol")),

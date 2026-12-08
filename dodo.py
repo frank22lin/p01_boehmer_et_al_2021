@@ -17,7 +17,13 @@ from pathlib import Path
 
 from settings import config
 
-DOIT_CONFIG = {"backend": "sqlite3", "dep_file": "./.doit-db.sqlite"}
+DOIT_CONFIG = {
+    "backend": "sqlite3",
+    "dep_file": "./.doit-db.sqlite",
+    # `doit` with no arguments runs the data pipeline and tests only; the
+    # template's example notebook, LaTeX and chartbook tasks run by name.
+    "default_tasks": ["config", "pull", "cusip_link", "retail_panel", "retail_share_exhibits", "run_pytest"],
+}
 
 
 BASE_DIR = config("BASE_DIR")
@@ -85,15 +91,146 @@ def task_config():
     }
 
 
+##################################
+## Data pipeline (BJZZ replication)
+##################################
+# Order: pull (WRDS) -> cusip_link -> retail_panel -> retail_share_exhibits.
+# Every pull is resumable: rerunning skips what is already on disk. The TAQ
+# pull is long (about 20-25 h for 2010-2025); for an unattended run use
+# scripts/pull_taq_resumable.sh, which retries on network failures.
+
+PULL_DEP = ["./src/settings.py", "./src/wrds_utils.py"]
+
+# Rerun a pull when the sample window changes (e.g. END_DATE set in .env). The
+# pulls skip what is already on disk, so this only fetches what is missing. A
+# change to *how* data are pulled (e.g. the classification SQL) needs a refetch:
+# run the script with --overwrite (see README).
+from doit.tools import config_changed
+
+from wrds_utils import as_date
+
+DATE_WINDOW = {k: str(as_date(config(k))) for k in ("START_DATE", "END_DATE")}
+PULL_UPTODATE = [config_changed(DATE_WINDOW)]
+
+
 def task_pull():
-    """Pull data from external sources"""
+    """Pull all WRDS inputs (resumable; skips what is already on disk)"""
     yield {
-        "name": "crsp_stock",
-        "doc": "Pull CRSP stock data from WRDS",
-        "actions": [
-            "python ./src/settings.py",
-            "python ./src/pull_CRSP_stock.py",
+        "uptodate": PULL_UPTODATE,
+        "name": "crsp_daily",
+        "doc": "CRSP daily common stocks (CIZ), one parquet per year",
+        "actions": ["python ./src/pull_crsp_daily.py"],
+        "targets": [DATA_DIR / "crsp_daily" / "_complete"],
+        "file_dep": [*PULL_DEP, "./src/pull_crsp_daily.py"],
+        "clean": [],
+    }
+    yield {
+        "uptodate": PULL_UPTODATE,
+        "name": "taq_retail",
+        "doc": "Server-side BJZZ classification of daily TAQ, one parquet per day (long)",
+        "actions": ["python ./src/pull_taq_retail.py"],
+        "targets": [DATA_DIR / "taq_retail" / "_complete"],
+        "file_dep": [*PULL_DEP, "./src/pull_taq_retail.py", "./src/retail_classification.py"],
+        "clean": [],
+        "verbosity": 2,
+    }
+    yield {
+        "uptodate": PULL_UPTODATE,
+        "name": "taq_master",
+        "doc": "TAQ master files, CRSP CUSIP history, WRDS link samples, tick pilot",
+        "actions": ["python ./src/pull_taq_master.py"],
+        "targets": [DATA_DIR / "taq_master" / "_complete"],
+        "file_dep": [*PULL_DEP, "./src/pull_taq_master.py"],
+        "clean": [],
+        "verbosity": 2,
+    }
+    yield {
+        "uptodate": PULL_UPTODATE,
+        "name": "fama_french",
+        "doc": "Daily Fama-French factors",
+        "actions": ["python ./src/pull_fama_french.py"],
+        "targets": [DATA_DIR / "ff_factors_daily.parquet"],
+        "file_dep": [*PULL_DEP, "./src/pull_fama_french.py"],
+        "clean": [],
+    }
+    yield {
+        "uptodate": PULL_UPTODATE,
+        "name": "compustat",
+        "doc": "Compustat report dates (rdq), book equity, CCM link",
+        "actions": ["python ./src/pull_compustat.py"],
+        "targets": [DATA_DIR / f for f in ["comp_fundq.parquet", "comp_funda.parquet", "ccm_link.parquet"]],
+        "file_dep": [*PULL_DEP, "./src/pull_compustat.py"],
+        "clean": [],
+    }
+    yield {
+        "uptodate": PULL_UPTODATE,
+        "name": "ibes",
+        "doc": "I/B/E/S quarterly EPS announcements, consensus, CRSP link",
+        "actions": ["python ./src/pull_ibes.py"],
+        "targets": [DATA_DIR / f for f in ["ibes_actuals.parquet", "ibes_consensus.parquet", "ibes_link.parquet"]],
+        "file_dep": [*PULL_DEP, "./src/pull_ibes.py"],
+        "clean": [],
+    }
+
+
+def task_cusip_link():
+    """Build the CUSIP-based TAQ-CRSP link and validate it against the WRDS link"""
+    return {
+        "actions": ["python ./src/build_taq_cusip_link.py"],
+        "targets": [DATA_DIR / "taq_cusip_link.parquet", OUTPUT_DIR / "cusip_link_validation.csv"],
+        "file_dep": ["./src/build_taq_cusip_link.py", "./src/pull_taq_master.py",
+                     DATA_DIR / "taq_master" / "_complete", DATA_DIR / "crsp_daily" / "_complete"],
+        "clean": True,
+    }
+
+
+def task_retail_panel():
+    """Link TAQ to CRSP, apply the BJZZ screens, and build the stock-day panel"""
+    return {
+        "actions": ["python ./src/build_retail_panel.py"],
+        "targets": [DATA_DIR / "retail_panel.parquet", OUTPUT_DIR / "panel_attrition.csv"],
+        "file_dep": [
+            "./src/build_retail_panel.py",
+            "./src/build_taq_cusip_link.py",  # attach_cusip_permno
+            "./src/retail_classification.py",
+            "./src/pull_taq_retail.py",
+            "./src/pull_crsp_daily.py",
+            "./src/wrds_utils.py",
+            DATA_DIR / "taq_cusip_link.parquet",
+            DATA_DIR / "crsp_daily" / "_complete",
+            DATA_DIR / "taq_retail" / "_complete",
         ],
+        "clean": True,
+    }
+
+
+def task_retail_share_exhibits():
+    """Data deliverable: summary table, by-decile table, time-series figure"""
+    return {
+        "actions": ["python ./src/retail_share_exhibits.py"],
+        "targets": [
+            OUTPUT_DIR / f
+            for f in [
+                "retail_summary_stats.tex",
+                "retail_share_by_decile.tex",
+                "retail_share_monthly.parquet",
+                "retail_share_timeseries.png",
+            ]
+        ],
+        "file_dep": ["./src/retail_share_exhibits.py", "./src/settings.py", DATA_DIR / "retail_panel.parquet"],
+        "clean": True,
+    }
+
+
+##########################################################
+## Cookiecutter template examples (replaced in the write-up)
+##########################################################
+
+
+def task_pull_template_crsp_monthly():
+    """Template example: CRSP monthly + index pull (not used by the pipeline)"""
+    return {
+        "actions": ["python ./src/pull_CRSP_stock.py"],
         "targets": [DATA_DIR / "CRSP_monthly_stock.parquet"],
         "file_dep": ["./src/settings.py", "./src/pull_CRSP_stock.py"],
         "clean": [],

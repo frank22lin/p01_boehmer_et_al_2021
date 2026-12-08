@@ -113,7 +113,7 @@ def monthly_series(panel: pl.DataFrame) -> pl.DataFrame:
     rl_vol = (pl.col("mrbvol") - pl.col("odd_mrbvol")) + (pl.col("mrsvol") - pl.col("odd_mrsvol"))
     total = p.group_by("month").agg(
         share_all=pl.col("retail_vol").sum() / pl.col("vol").sum(),
-        share_round_lot=rl_vol.sum() / pl.col("vol").sum(),
+        share_round_lot=rl_vol.sum() / (pl.col("vol") - pl.col("odd_vol")).sum(),
         share_ew=pl.col("retail_share").mean(),
         n_stocks=pl.col("permno").n_unique(),
     )
@@ -198,7 +198,7 @@ def plot_timeseries(m: pd.DataFrame, path: Path):
     ax = axes[0]
     _events(ax, lo, hi)
     labels = []
-    for col, color, name in [("share_all", BLUE, "All sizes"), ("share_round_lot", ORANGE, "Round-lot retail only")]:
+    for col, color, name in [("share_all", BLUE, "All sizes"), ("share_round_lot", ORANGE, "Round lots only")]:
         s = m[col].dropna()
         ax.plot(s.index, s.values, color=color, lw=2)
         labels.append((s.index[-1], s.values[-1], name, color))

@@ -19,7 +19,7 @@ D = date(2011, 6, 1)
 
 
 def _taq(rows):
-    """rows: (permno, sym_root, sym_suffix, mrbvol)"""
+    """rows: (permno, sym_root, sym_suffix, value of every aggregate column)"""
     return pl.DataFrame({
         "permno": [r[0] for r in rows],
         "date": [D] * len(rows),
@@ -75,7 +75,7 @@ def test_taq_by_permno_sums_and_drops_unlinked():
     }).lazy()
     out = taq_by_permno(taq).collect()
     assert out.height == 1
-    assert out["mrbvol"][0] == 3
+    assert out["vol"][0] == 3
 
 
 def test_add_firm_cap_keeps_every_class():
@@ -102,7 +102,7 @@ def test_symbol_linked_to_two_share_classes_is_dropped():
     keep = pl.DataFrame({"permno": [63773, 90655], "date": [D, D]}).lazy()
     out = taq_by_permno(taq, keep=keep).collect()
     assert out["permno"].to_list() == [63773]
-    assert out["mrbvol"][0] == 4  # only the unambiguous symbol remains
+    assert out["vol"][0] == 4  # only the unambiguous symbol remains
 
 
 def test_cusip_link_fills_gaps_and_wrds_link_wins():
@@ -185,7 +185,7 @@ def test_ambiguity_is_judged_before_the_sample_filter():
 def test_exact_duplicate_link_rows_are_not_double_counted():
     taq = _taq([(1, "AAA", "", 9), (1, "AAA", "", 9)])
     out = taq_by_permno(taq).collect()
-    assert out["mrbvol"].to_list() == [9]
+    assert out["vol"].to_list() == [9]
 
 
 def test_latest_master_without_the_symbol_gives_no_link():

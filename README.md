@@ -64,13 +64,14 @@ plugged in with the lid open: closing the lid still sleeps it.
 
 | Step (`doit` task) | Script | Time | Output (`_data/` unless noted) |
 |---|---|---|---|
-| `pull:crsp_daily` | `pull_crsp_daily.py` | ~10 min | `crsp_daily/YYYY.parquet` (~470 MB) |
+| `pull:crsp_daily` | `pull_crsp_daily.py` | ~10 min | `crsp_daily/YYYY.parquet` (~470 MB; starts 7 months before `START_DATE` for lagged controls) |
 | `pull:taq_retail` | `pull_taq_retail.py` | **~3 h for 2010-2015; ~10-12 h for 2010-2025** (4 workers) | `taq_retail/YYYY/YYYYMMDD.parquet` (~1 MB per day, ~4 GB) |
 | `pull:taq_master` | `pull_taq_master.py` | ~40 min | `taq_master/`, `crsp_secinfo`, `taqmclink_2014/2024`, `taq_tick_pilot` |
 | `pull:fama_french`, `pull:compustat`, `pull:ibes` | `pull_*.py` | ~5 min total | factor, announcement, book-equity, link files |
 | `cusip_link` | `build_taq_cusip_link.py` | ~1 min | `taq_cusip_link.parquet`, `_output/cusip_link_validation.csv` |
 | `retail_panel` | `build_retail_panel.py` | ~3 min | `retail_panel/YYYY.parquet` (one file per year, ~2.6 GB for 2010-2025; read with `load_retail_panel(columns=[...])`), `_output/panel_attrition.csv` |
 | `retail_share_exhibits` | `retail_share_exhibits.py` | <1 min | `_output/retail_summary_stats.tex`, `retail_share_by_decile.tex`, `retail_share_timeseries.png` |
+| `oib_predictability` | `oib_predictability.py` | ~2 min, ~11 GB peak memory | `_output/oib_fm_next_week.tex`, `oib_fm_subgroups.tex`, `oib_fm_horizons.{tex,png}`, `oib_long_short.tex`, `oib_long_short_timeseries.png`, daily series `oib_fm_daily_coefs.parquet`, `oib_long_short_daily.parquet` |
 
 You do not need the full TAQ pull to work on the paper sample. Pull 2010-2015
 of TAQ (`scripts/pull_taq_resumable.sh --start 2010-01-01 --end 2015-12-31`).
@@ -151,6 +152,20 @@ those stock-days (about 2.4% in every year). The CUSIP
 link agrees with the WRDS link on 99.9% of WRDS-linked symbol-days (see
 `_output/cusip_link_validation.csv`).
 
+**Return predictability** (`oib_predictability.py`, BJZZ Section II.B). Every
+trading day is a formation day, and a "week" is five trading days, so weeks
+overlap as in the paper. The signal `mroib(w-1)` is the stock's mean daily
+`mroibvol` (or `mroibtrd`) over the last five days. Returns are the CRSP return
+and a bid-ask midpoint return: CRSP's total return with the close replaced by
+the closing midquote at both ends, which keeps CRSP's split, dividend and
+delisting adjustments. Fama-MacBeth regressions run one cross-section per day
+with the Table III controls (past week, month and 6-month returns, turnover,
+volatility, log size, log book-to-market), and the coefficient series gets
+Newey-West (5 lags) t-statistics. Long-short portfolios are value-weighted
+quintiles held for 1-12 weeks, with FF3 alphas and Hansen-Hodrick standard
+errors (5k lags). The module docstring lists every definition. The daily
+coefficient and portfolio series are saved, so subperiods need no rerun.
+
 ### 4. Checks
 
 ```bash
@@ -163,6 +178,16 @@ Against BJZZ Table I (2010-2015): `mroibvol` mean/sd -0.037/0.465 (paper
 buy/sell volume 41.5k/41.4k shares (42.5k/42.4k). We have more stock-days than
 the paper (5.41M vs. "over 4.6 million"; ~3,590 vs. ~3,000 stocks per day),
 partly because the CUSIP link recovers stocks the WRDS link misses.
+
+Against BJZZ Tables III-VI (2010-2015, bid-ask returns): next-week `mroibvol`
+t-statistic 18.4 (paper 15.6), interquartile return difference 9.4 bp/week
+(10.9 bp), adjusted R2 3.75% (3.85%). The effect is significant through about 8
+weeks and gone by 10-12, with no reversal, as in Table V. The one-week
+value-weighted long-short return is 0.135% (t 4.0) vs. 0.092% (t 2.7), and
+small-cap alpha 0.44% (0.40%). Our raw coefficients are ~4x the paper's because
+our interquartile range of `mroib(w-1)` is 0.26 vs. their 1.19, and the paper
+does not say how it scales the weekly measure. Coefficient x IQR is the
+comparable number.
 
 ## Project template
 

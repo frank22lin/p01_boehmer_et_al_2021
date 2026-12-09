@@ -244,6 +244,31 @@ def task_oib_descriptives():
     }
 
 
+def task_oib_predictability():
+    """Task 3: return predictability (Tables III-VI, Figure 3)"""
+    return {
+        "actions": ["python ./src/oib_predictability.py"],
+        "targets": [
+            OUTPUT_DIR / f
+            for f in [
+                "oib_fm_next_week.tex",
+                "oib_fm_subgroups.tex",
+                "oib_fm_horizons.tex",
+                "oib_fm_horizons.png",
+                "oib_long_short.tex",
+                "oib_long_short_timeseries.png",
+                "oib_fm_daily_coefs.parquet",
+                "oib_long_short_daily.parquet",
+            ]
+        ],
+        "file_dep": ["./src/oib_predictability.py", "./src/oib_descriptives.py", "./src/retail_share_exhibits.py",
+                     "./src/settings.py", DATA_DIR / "retail_panel" / "_complete",
+                     DATA_DIR / "crsp_daily" / "_complete", DATA_DIR / "comp_funda.parquet",
+                     DATA_DIR / "ccm_link.parquet", DATA_DIR / "ff_factors_daily.parquet"],
+        "clean": True,
+    }
+
+
 ##########################################################
 ## Cookiecutter template examples (replaced in the write-up)
 ##########################################################

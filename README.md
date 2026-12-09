@@ -69,7 +69,7 @@ plugged in with the lid open: closing the lid still sleeps it.
 | `pull:taq_master` | `pull_taq_master.py` | ~40 min | `taq_master/`, `crsp_secinfo`, `taqmclink_2014/2024`, `taq_tick_pilot` |
 | `pull:fama_french`, `pull:compustat`, `pull:ibes` | `pull_*.py` | ~5 min total | factor, announcement, book-equity, link files |
 | `cusip_link` | `build_taq_cusip_link.py` | ~1 min | `taq_cusip_link.parquet`, `_output/cusip_link_validation.csv` |
-| `retail_panel` | `build_retail_panel.py` | ~2 min | `retail_panel.parquet`, `_output/panel_attrition.csv` |
+| `retail_panel` | `build_retail_panel.py` | ~3 min | `retail_panel/YYYY.parquet` (one file per year, ~2.6 GB for 2010-2025; read with `load_retail_panel(columns=[...])`), `_output/panel_attrition.csv` |
 | `retail_share_exhibits` | `retail_share_exhibits.py` | <1 min | `_output/retail_summary_stats.tex`, `retail_share_by_decile.tex`, `retail_share_timeseries.png` |
 
 You do not need the full TAQ pull to work on the paper sample. Pull 2010-2015

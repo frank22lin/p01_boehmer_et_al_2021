@@ -195,3 +195,22 @@ def test_latest_master_without_the_symbol_gives_no_link():
     link = pl.DataFrame({"date": [date(2014, 6, 2), date(2014, 6, 3)], "symkey": ["OLD", "OTHER"],
                          "permno": [5, 6]}).lazy()
     assert apply_cusip_link(taq, link).collect()["permno"].to_list() == [None]
+
+
+def test_load_taq_retail_reads_only_range_and_rejects_old_format(tmp_path):
+    from datetime import date
+
+    from pull_taq_retail import load_taq_retail
+
+    def write(day, cols):
+        d = tmp_path / "taq_retail" / day[:4]
+        d.mkdir(parents=True, exist_ok=True)
+        pl.DataFrame({"date": [date(int(day[:4]), int(day[4:6]), int(day[6:]))],
+                      **{c: [1] for c in cols}}).write_parquet(d / f"{day}.parquet")
+
+    write("20150105", AGG_COLUMNS)
+    write("20160104", ["vol", "mrbvol"])  # old format, outside the range
+    out = load_taq_retail(tmp_path, "2015-01-01", "2015-12-31").collect()
+    assert out.height == 1
+    with pytest.raises(ValueError, match="old format"):
+        load_taq_retail(tmp_path, "2015-01-01", "2016-12-31")

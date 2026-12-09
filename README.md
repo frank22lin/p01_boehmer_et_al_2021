@@ -72,6 +72,7 @@ plugged in with the lid open: closing the lid still sleeps it.
 | `retail_panel` | `build_retail_panel.py` | ~3 min | `retail_panel/YYYY.parquet` (one file per year, ~2.6 GB for 2010-2025; read with `load_retail_panel(columns=[...])`), `_output/panel_attrition.csv` |
 | `retail_share_exhibits` | `retail_share_exhibits.py` | <1 min | `_output/retail_summary_stats.tex`, `retail_share_by_decile.tex`, `retail_share_timeseries.png` |
 | `oib_predictability` | `oib_predictability.py` | ~2 min, ~11 GB peak memory | `_output/oib_fm_next_week.tex`, `oib_fm_subgroups.tex`, `oib_fm_horizons.{tex,png}`, `oib_long_short.tex`, `oib_long_short_timeseries.png`, daily series `oib_fm_daily_coefs.parquet`, `oib_long_short_daily.parquet` |
+| `oib_earnings` | `oib_earnings.py` | ~1 min, ~11 GB peak memory | `_output/ea_sample.csv`, `ea_event_time.{csv,png}`, `ea_car_sorts.tex`, `ea_regressions.tex`, `ea_fm_eventday.tex` |
 
 You do not need the full TAQ pull to work on the paper sample. Pull 2010-2015
 of TAQ (`scripts/pull_taq_resumable.sh --start 2010-01-01 --end 2015-12-31`).
@@ -165,6 +166,18 @@ Newey-West (5 lags) t-statistics. Long-short portfolios are value-weighted
 quintiles held for 1-12 weeks, with FF3 alphas and Hansen-Hodrick standard
 errors (5k lags). The module docstring lists every definition. The daily
 coefficient and portfolio series are saved, so subperiods need no rerun.
+
+**Earnings announcements** (`oib_earnings.py`). I/B/E/S quarterly EPS
+announcements are linked to PERMNOs with the WRDS I/B/E/S-CRSP link (score <= 2).
+Day 0 is the announcement date, or the next trading day for announcements at or
+after 16:00. 98% of the dates are within a day of Compustat `rdq`. The surprise
+is actual EPS minus the latest median forecast. The module reports imbalance
+and abnormal retail volume share on days -10..+10, and market-adjusted CAR[0,1]
+and CAR[2,20] by quintile of pre-announcement imbalance `mroib[-5,-1]`.
+Quarterly Fama-MacBeth regressions cover the announcement return, the sign of
+the surprise (logit, as in BJZZ Appendix Table AVIII) and the drift. It also
+replicates BJZZ Table XI Panel H, an announcement-day interaction in the
+next-week regression.
 
 ### 4. Checks
 

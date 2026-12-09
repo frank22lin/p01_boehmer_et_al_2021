@@ -188,7 +188,7 @@ def task_retail_panel():
     """Link TAQ to CRSP, apply the BJZZ screens, and build the stock-day panel"""
     return {
         "actions": ["python ./src/build_retail_panel.py"],
-        "targets": [DATA_DIR / "retail_panel.parquet", OUTPUT_DIR / "panel_attrition.csv"],
+        "targets": [DATA_DIR / "retail_panel" / "_complete", OUTPUT_DIR / "panel_attrition.csv"],
         "file_dep": [
             "./src/build_retail_panel.py",
             "./src/build_taq_cusip_link.py",  # attach_cusip_permno
@@ -217,7 +217,7 @@ def task_retail_share_exhibits():
                 "retail_share_timeseries.png",
             ]
         ],
-        "file_dep": ["./src/retail_share_exhibits.py", "./src/settings.py", DATA_DIR / "retail_panel.parquet"],
+        "file_dep": ["./src/retail_share_exhibits.py", "./src/settings.py", DATA_DIR / "retail_panel" / "_complete"],
         "clean": True,
     }
 

@@ -231,9 +231,14 @@ def plot_timeseries(m: pd.DataFrame, path: Path):
     plt.close(fig)
 
 
+# Only these columns are read: the full panel with every column needs ~11 GB of memory.
+PANEL_COLUMNS = sorted({*SUMMARY_VARS, "permno", "date", "paper_sample", "size_decile", "retail_vol",
+                        "odd_vol", "odd_mrbvol", "odd_mrsvol"})
+
+
 def main():
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    panel = load_retail_panel()
+    panel = load_retail_panel(columns=PANEL_COLUMNS)
 
     stats = summary_stats(panel)
     stats.to_csv(OUTPUT_DIR / "retail_summary_stats.csv")

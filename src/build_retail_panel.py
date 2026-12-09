@@ -45,12 +45,13 @@ Odd lots (< 100 shares) appear on the consolidated tape only from December
 2013. ``*_rl`` columns drop odd lots from both the retail trades and the
 denominator (``vol - odd_vol``), giving series that are consistent through time.
 
-Outputs: DATA_DIR/retail_panel.parquet, OUTPUT_DIR/panel_attrition.csv
+Outputs: DATA_DIR/retail_panel/YYYY.parquet (+ _complete), OUTPUT_DIR/panel_attrition.csv
 """
 
 from __future__ import annotations
 
 import argparse
+import shutil
 from datetime import date
 from pathlib import Path
 
@@ -62,7 +63,7 @@ from pull_crsp_daily import load_crsp_daily
 from pull_taq_retail import load_taq_retail
 from retail_classification import AGG_COLUMNS, retail_measures
 from settings import config
-from wrds_utils import as_date, write_parquet_atomic
+from wrds_utils import as_date
 
 DATA_DIR = Path(config("DATA_DIR"))
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))
@@ -71,7 +72,7 @@ END_DATE = as_date(config("END_DATE"))  # .env may give a string
 PAPER_END_DATE = as_date(config("PAPER_END_DATE"))  # .env may give a string
 
 MIN_PRICE = 1.0
-PANEL_PATH = DATA_DIR / "retail_panel.parquet"
+PANEL_DIR = DATA_DIR / "retail_panel"  # one parquet per year
 SYMBOL_KEY = ["date", "sym_root", "sym_suffix"]
 WRDS_LINK_END = date(2024, 12, 31)  # last date of wrdsapps_link_crsp_taqm.taqmclink
 
@@ -173,9 +174,20 @@ def _ratio(num, den):
     return pl.when(den > 0).then(num / den).otherwise(None)
 
 
-def _count(lf: pl.LazyFrame, step: str) -> dict:
-    c = lf.select(n=pl.len(), permnos=pl.col("permno").n_unique()).collect().row(0, named=True)
-    return {"step": step, "stock_days": c["n"], "permnos": c["permnos"]}
+def _count(lf: pl.LazyFrame | pl.DataFrame, step: str) -> dict:
+    """Attrition row. ``permnos`` is a set so rows from separate years can be combined."""
+    c = lf.lazy().select(n=pl.len(), permnos=pl.col("permno").drop_nulls().unique().implode()).collect()
+    return {"step": step, "stock_days": c["n"].item(), "permnos": set(c["permnos"].item().to_list())}
+
+
+def _combine_attrition(per_year: list[list[dict]]) -> pl.DataFrame:
+    """Sum stock-days and union PERMNOs over yearly attrition lists (same steps in each)."""
+    rows = []
+    for steps in zip(*per_year, strict=True):
+        rows.append({"step": steps[0]["step"],
+                     "stock_days": sum(s["stock_days"] for s in steps),
+                     "permnos": len(set().union(*(s["permnos"] for s in steps)))})
+    return pl.DataFrame(rows)
 
 
 def build_retail_panel(start=START_DATE, end=END_DATE, data_dir=DATA_DIR, attrition=None):
@@ -236,18 +248,57 @@ def build_retail_panel(start=START_DATE, end=END_DATE, data_dir=DATA_DIR, attrit
         linked = taq.filter(pl.col("permno").is_not_null())
         attrition += [
             _count(crsp_window, "CRSP common stocks, NYSE/Amex/Nasdaq"),
-            {"step": "TAQ symbol-days linked to a PERMNO",
-             **{k: v for k, v in _count(linked, "").items() if k != "step"}},
+            {**_count(linked, ""), "step": "TAQ symbol-days linked to a PERMNO"},
             _count(taq_permno, "TAQ PERMNO-days (CRSP sample, ambiguous symbol links dropped)"),
             _count(joined, "Matched TAQ x CRSP"),
-            {"step": "Price >= $1 at previous month-end (final panel)",
-             "stock_days": panel.height, "permnos": panel["permno"].n_unique()},
+            _count(panel, "Price >= $1 at previous month-end (final panel)"),
         ]
     return panel
 
 
-def load_retail_panel(data_dir=DATA_DIR) -> pl.DataFrame:
-    return pl.read_parquet(Path(data_dir) / "retail_panel.parquet")
+def write_retail_panel(start=START_DATE, end=END_DATE, panel_dir=PANEL_DIR, data_dir=DATA_DIR) -> pl.DataFrame:
+    """Build the panel one calendar year at a time into ``panel_dir/YYYY.parquet``.
+
+    The full 2010-2025 panel (~15M rows x ~100 columns) needs ~40 GB to build
+    in one pass and ~11 GB to hold, so each year is built and written
+    separately. Read the folder as one table with ``scan_retail_panel()`` /
+    ``load_retail_panel(columns=...)``. Rows are sorted by (permno, date)
+    within each year; sort after selecting columns if a computation needs one
+    stock's whole history in order. The years are written to a temporary
+    folder that replaces ``panel_dir`` only once all years succeed, followed by
+    a ``_complete`` marker. Returns the combined attrition table.
+    """
+    start, end = as_date(start), as_date(end)
+    panel_dir = Path(panel_dir)
+    tmp_dir = panel_dir.with_name(panel_dir.name + ".tmp")
+    if tmp_dir.exists():
+        shutil.rmtree(tmp_dir)
+    tmp_dir.mkdir(parents=True)
+    per_year = []
+    for year in range(start.year, end.year + 1):
+        lo, hi = max(start, date(year, 1, 1)), min(end, date(year, 12, 31))
+        steps: list[dict] = []
+        panel = build_retail_panel(lo, hi, data_dir=data_dir, attrition=steps)
+        panel.write_parquet(tmp_dir / f"{year}.parquet")
+        print(f"{year}: {panel.height:,} stock-days, {panel['permno'].n_unique():,} permnos", flush=True)
+        per_year.append(steps)
+        del panel
+    if panel_dir.exists():
+        shutil.rmtree(panel_dir)
+    tmp_dir.rename(panel_dir)
+    (panel_dir / "_complete").touch()
+    return _combine_attrition(per_year)
+
+
+def scan_retail_panel(data_dir=DATA_DIR) -> pl.LazyFrame:
+    """The panel as one lazy table (all yearly files)."""
+    return pl.scan_parquet(Path(data_dir) / PANEL_DIR.name / "*.parquet")
+
+
+def load_retail_panel(data_dir=DATA_DIR, columns: list[str] | None = None) -> pl.DataFrame:
+    """Read the panel. Pass ``columns`` for the full sample: all columns need ~11 GB of memory."""
+    lf = scan_retail_panel(data_dir)
+    return (lf.select(columns) if columns is not None else lf).collect()
 
 
 if __name__ == "__main__":
@@ -255,13 +306,10 @@ if __name__ == "__main__":
     p.add_argument("--start", default=START_DATE.strftime("%Y-%m-%d"))
     p.add_argument("--end", default=END_DATE.strftime("%Y-%m-%d"))
     a = p.parse_args()
-    steps: list[dict] = []
-    panel = build_retail_panel(a.start, a.end, attrition=steps)
-    write_parquet_atomic(panel, PANEL_PATH)
+    att = write_retail_panel(a.start, a.end)
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    att = pl.DataFrame(steps)
     att.write_csv(OUTPUT_DIR / "panel_attrition.csv")
     with pl.Config(tbl_rows=20, fmt_str_lengths=60, thousands_separator=True):
         print(att)
-    print(f"{panel.height:,} stock-days, {panel['permno'].n_unique():,} permnos, "
-          f"{panel['date'].min()} .. {panel['date'].max()} -> {PANEL_PATH}")
+    s = scan_retail_panel().select(pl.len(), pl.col("date").min().alias("lo"), pl.col("date").max().alias("hi"))
+    print(s.collect().row(0), "->", PANEL_DIR)

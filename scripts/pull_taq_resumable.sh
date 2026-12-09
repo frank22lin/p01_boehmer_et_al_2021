@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Unattended, resumable TAQ retail pull (about 20-25 hours for 2010-2025).
+# Unattended, resumable TAQ retail pull (about 10-12 hours for 2010-2025 with 4 workers).
 #
 # Usage (from the project root, with the virtual environment set up):
 #     scripts/pull_taq_resumable.sh                       # full START_DATE..END_DATE

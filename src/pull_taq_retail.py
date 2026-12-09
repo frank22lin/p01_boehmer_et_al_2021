@@ -178,13 +178,22 @@ def pull_taq_retail(start=START_DATE, end=END_DATE, out_dir=TAQ_DIR, symbols=Non
 
 
 def load_taq_retail(data_dir=DATA_DIR, start=None, end=None, subdir="taq_retail") -> pl.LazyFrame:
-    """Lazily scan the saved daily files, optionally restricted to [start, end]."""
-    lf = pl.scan_parquet(Path(data_dir) / subdir / "*" / "*.parquet")
-    if start is not None:
-        lf = lf.filter(pl.col("date") >= as_date(start))
-    if end is not None:
-        lf = lf.filter(pl.col("date") <= as_date(end))
-    return lf
+    """Lazily scan the saved daily files in [start, end] (all days if not given).
+
+    Only files whose YYYYMMDD name falls in the range are read. Raises if any of
+    them is from an older version of the pull (missing ``AGG_COLUMNS``): rerun
+    ``pull_taq_retail.py`` for that range, which refetches them.
+    """
+    lo = as_date(start).strftime("%Y%m%d") if start is not None else "00000000"
+    hi = as_date(end).strftime("%Y%m%d") if end is not None else "99999999"
+    files = sorted(f for f in (Path(data_dir) / subdir).glob("*/*.parquet") if lo <= f.stem <= hi)
+    if not files:
+        raise FileNotFoundError(f"no TAQ day files in {Path(data_dir) / subdir} for {lo}..{hi}")
+    stale = [f.stem for f in files if not is_current(f)]
+    if stale:
+        raise ValueError(f"{len(stale):,} of {len(files):,} TAQ days in {lo}..{hi} are in an old format "
+                         f"(first {stale[0]}, last {stale[-1]}); rerun pull_taq_retail.py for that range")
+    return pl.scan_parquet(files)
 
 
 def main():

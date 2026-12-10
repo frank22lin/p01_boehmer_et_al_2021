@@ -110,7 +110,7 @@ def task_config():
 
 PULL_DEP = ["./src/settings.py", "./src/wrds_utils.py"]
 
-# Rerun a pull when the sample window changes (e.g. END_DATE set in .env). The
+# Rerun a pull when the sample window changes (START_DATE/END_DATE in settings.py). The
 # pulls skip what is already on disk, so this only fetches what is missing. A
 # change to *how* data are pulled (e.g. the classification SQL) needs a refetch:
 # run the script with --overwrite (see README).

@@ -3,6 +3,11 @@
 Provides easy access to paths and credentials used in the project.
 Meant to be used as an imported module.
 
+`.env` holds what differs between machines: the WRDS username and, optionally,
+the data and output directories. The analysis window (START_DATE, END_DATE and
+the paper's sample dates) is a committed constant in this file and is never read
+from `.env` or the command line (see FIXED_VARS).
+
 If `settings.py` is run on its own, it will create the appropriate
 directories.
 
@@ -160,6 +165,10 @@ defaults["PAPER_END_DATE"] = datetime.strptime("2015-12-31", "%Y-%m-%d")
 defaults["TAQ_N_WORKERS"] = 4
 
 
+# Variables fixed in this file: config() ignores the command line and .env for these.
+FIXED_VARS = ("START_DATE", "END_DATE", "PAPER_START_DATE", "PAPER_END_DATE")
+
+
 ## File paths
 def if_relative_make_abs(path):
     """If a relative path is given, make it absolute, assuming
@@ -199,7 +208,8 @@ def config(
     cli_vars=cli_vars,
     convert_dir_vars_to_abs_path=True,
 ):
-    """Config defines a variable that can be used in the project. The definition of variables follows
+    """Config defines a variable that can be used in the project. The variables in
+    FIXED_VARS (the analysis dates) always come from this file. The others follow
     an order of precedence:
     1. Command line arguments
     2. Environment variables
@@ -207,6 +217,12 @@ def config(
     4. Defaults defined in-line in the local file
     5. Error
     """
+
+    # 0. The analysis window is a committed constant. It is never read from the
+    # command line or .env, so two people with different .env files who build
+    # the same commit get the same results.
+    if var_name in FIXED_VARS:
+        return defaults[var_name]
 
     # 1. Command line arguments (highest priority)
     if var_name in cli_vars and cli_vars[var_name] is not None:

@@ -70,6 +70,7 @@ plugged in with the lid open: closing the lid still sleeps it.
 | `pull:fama_french`, `pull:compustat`, `pull:ibes` | `pull_*.py` | ~5 min total | factor, announcement, book-equity, link files |
 | `cusip_link` | `build_taq_cusip_link.py` | ~1 min | `taq_cusip_link.parquet`, `_output/cusip_link_validation.csv` |
 | `retail_panel` | `build_retail_panel.py` | ~3 min | `retail_panel/YYYY.parquet` (one file per year, ~2.6 GB for 2010-2025; read with `load_retail_panel(columns=[...])`), `_output/panel_attrition.csv` |
+| `validate_panel` | `validate_panel.py` | ~1 min | `_output/validation_checks.{csv,tex}`, `validation_volume_by_year.tex`, `validation_attrition.tex`, `validation_volume_coverage.png`. Stops `doit` if a check fails |
 | `retail_share_exhibits` | `retail_share_exhibits.py` | <1 min | `_output/retail_summary_stats.tex`, `retail_share_by_decile.tex`, `retail_share_timeseries.png` |
 | `oib_predictability` | `oib_predictability.py` | ~2 min, ~11 GB peak memory | `_output/oib_fm_next_week.tex`, `oib_fm_subgroups.tex`, `oib_fm_horizons.{tex,png}`, `oib_long_short.tex`, `oib_long_short_timeseries.png`, daily series `oib_fm_daily_coefs.parquet`, `oib_long_short_daily.parquet` |
 | `oib_earnings` | `oib_earnings.py` | ~1 min, ~11 GB peak memory | `_output/ea_sample.csv`, `ea_event_time.{csv,png}`, `ea_car_sorts.tex`, `ea_regressions.tex`, `ea_fm_eventday.tex` |
@@ -185,6 +186,33 @@ next-week regression.
 pytest src                         # unit tests (hand-constructed prints, panel joins)
 RUN_WRDS_TESTS=1 pytest src        # + server-side SQL vs. Python on real TAQ trades
 ```
+
+**Data validation** (`validate_panel.py`, `doit validate_panel`). The unit tests
+check the code on inputs we built. Validation checks the panel against things
+the pipeline did not produce. It runs right after the panel is built and exits
+non-zero if a check fails, so `doit` builds no exhibit from a panel that failed.
+With the panel on disk, `pytest src` also holds each check to its tolerance.
+
+| Check | Tolerance |
+|---|---|
+| TAQ regular-hours volume / CRSP daily volume, yearly median | 0.75 to 1.00 |
+| Stock-days with TAQ volume more than 2% above CRSP | at most 2% |
+| Correlation of log TAQ and log CRSP volume | at least 0.95 |
+| The 12 sub-penny bins sum to off-exchange volume and trades | every stock-day |
+| Retail <= sub-penny <= off-exchange <= all volume | every stock-day |
+| Order imbalance in [-1, 1]; retail share in [0, 1] | every stock-day |
+| CRSP common-stock days matched to TAQ | at least 85% |
+| Matched stock-days removed by the $1 price screen | at most 10% |
+| CRSP trading days missing from the panel | none |
+| Daily share of CRSP common stocks in the panel | at least 80% on every day |
+
+TAQ volume is summed over 9:30-16:00 trades, so it should sit a little below
+CRSP's full-day volume (no closing auction, no extended hours) and almost never
+above it. The tolerances are constants in `TOLERANCES`, each with its reason,
+and were fixed before the checks were run on the data. Two more checks only
+flag: stock-days with no CRSP volume, and days when coverage moves more than 3
+points. The exhibits are a table of every check, the volume reconciliation by
+year, the filter-by-filter counts, and a figure of both through time.
 
 Against BJZZ Table I (2010-2015): `mroibvol` mean/sd -0.037/0.465 (paper
 -0.038/0.464), `mroibtrd` -0.031/0.434 (-0.032/0.437), and mean retail

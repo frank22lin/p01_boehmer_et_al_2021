@@ -1,0 +1,15 @@
+check,what,value,tolerance,result,action
+taq_crsp_median_min,Lowest yearly median of TAQ / CRSP volume,0.8654692014479545,at least 0.75,pass,stop
+taq_crsp_median_max,Highest yearly median of TAQ / CRSP volume,0.9559674758597039,at most 1,pass,stop
+taq_above_crsp_share,Share of stock-days with TAQ volume over 1.02 x CRSP,0.09134905857699963,at most 0.02,flag,flag
+log_volume_corr,Correlation of log TAQ and log CRSP volume,0.9957799793979717,at least 0.95,pass,stop
+crsp_volume_missing_share,Share of panel stock-days with no CRSP volume to compare,0.0018827206063801517,at most 0.001,flag,flag
+bins_ne_offex,Stock-days where the 12 sub-penny bins do not sum to off-exchange volume and trades,0.0,at most 0,pass,stop
+volume_order,"Stock-days where retail, sub-penny, off-exchange and all volume are out of order, or odd lots exceed all",0.0,at most 0,pass,stop
+imbalance_range,"Stock-days with an imbalance outside [-1, 1], or null when retail trades exist",0.0,at most 0,pass,stop
+share_range,"Stock-days with a retail volume share outside [0, 1]",0.0,at most 0,pass,stop
+matched_share_of_crsp,Share of CRSP common-stock days matched to TAQ,0.9891597545119839,at least 0.85,pass,stop
+price_filter_removed,Share of matched stock-days removed by the $1 price screen,0.04917185695804438,at most 0.1,pass,stop
+missing_trading_days,CRSP trading days in the sample window with no panel rows,0.0,at most 0,pass,stop
+min_daily_coverage,Lowest daily share of CRSP common stocks present in the panel,0.8804907975460122,at least 0.8,pass,stop
+coverage_jump_days,Days when coverage moved more than 3 points from the previous day,3.0,at most 0,flag,flag

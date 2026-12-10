@@ -1,3 +1,9 @@
+"""Unit tests for tick_size_pilot.py (extension: Tick Size Pilot).
+
+They check the FINRA roster to PERMNO link, the pilot phase boundaries and the
+balanced sample, the observed rollout dates, and that the predictability
+sensitivity drops only the observations exposed to the pilot.
+"""
 from datetime import date
 
 import numpy as np

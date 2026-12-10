@@ -19,8 +19,8 @@ from settings import config
 from wrds_utils import as_date, connect, write_parquet_atomic
 
 DATA_DIR = Path(config("DATA_DIR"))
-START_DATE = as_date(config("START_DATE"))  # .env may give a string
-END_DATE = as_date(config("END_DATE"))  # .env may give a string
+START_DATE = as_date(config("START_DATE"))
+END_DATE = as_date(config("END_DATE"))
 
 
 def pull_ibes(start=START_DATE, end=END_DATE):

@@ -1,3 +1,10 @@
+"""Unit tests for oib_predictability.py (Task 3) on hand-built data.
+
+They check the HAC (Newey-West) standard errors against closed
+forms, that Fama-MacBeth recovers a known slope, the midquote return's split and
+dividend adjustment, return windows across gaps and delistings, the lag of the
+monthly controls, and the quintile sorts and value-weighted long-short returns.
+"""
 from datetime import date
 
 import numpy as np

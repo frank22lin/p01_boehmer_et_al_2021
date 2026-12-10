@@ -499,6 +499,10 @@ def task_compile_latex_docs():
         "./reports/my_common_header.sty",
         "./reports/report_simple_example.tex",
         "./reports/slides_simple_example.tex",
+        # The extension's section of the report, and the bibliography it cites.
+        "./reports/signing_divergence.tex",
+        "./reports/bibliography.bib",
+        OUTPUT_DIR / "signing_divergence.png",
         # Generated inputs. The reports typeset a placeholder for a missing one
         # instead of failing, so list them here to have doit build them first.
         OUTPUT_DIR / "example_plot.png",
@@ -510,6 +514,7 @@ def task_compile_latex_docs():
         "./reports/slides_example.pdf",
         "./reports/report_simple_example.pdf",
         "./reports/slides_simple_example.pdf",
+        "./reports/signing_divergence.pdf",
     ]
 
     return {
@@ -524,6 +529,9 @@ def task_compile_latex_docs():
             "latexmk -xelatex -halt-on-error -c -cd ./reports/report_simple_example.tex",  # Clean
             "latexmk -xelatex -halt-on-error -cd ./reports/slides_simple_example.tex",  # Compile
             "latexmk -xelatex -halt-on-error -c -cd ./reports/slides_simple_example.tex",  # Clean
+            # The extension's section
+            "latexmk -xelatex -halt-on-error -cd ./reports/signing_divergence.tex",  # Compile
+            "latexmk -xelatex -halt-on-error -c -cd ./reports/signing_divergence.tex",  # Clean
         ],
         "targets": targets,
         "file_dep": file_dep,

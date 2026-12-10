@@ -688,7 +688,8 @@ def plot_divergence(m: pd.DataFrame, path: Path) -> None:
     lo, hi = pd.Timestamp(m.index.min()), pd.Timestamp(m.index.max())
     fig, ax = plt.subplots(figsize=(9, 5.5))
 
-    _events(ax, lo, hi)
+    # The GME squeeze moved retail volume, not how a print is signed.
+    _events(ax, lo, hi, skip=("GME squeeze",))
     anchors = [(implied_disagreement(BJZZ_ACCURACY_2010), "BJZZ 2010: 98% vs 95% implies 7%"),
                (implied_disagreement(BARBER_BJZZ_ACCURACY), "Barber et al.: 72% vs 95% implies 30%")]
     for level, name in anchors:

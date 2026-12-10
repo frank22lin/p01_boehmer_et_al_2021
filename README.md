@@ -47,7 +47,7 @@ python -c "import sys; sys.path.insert(0,'src'); from wrds_utils import connect;
 ### 2. Run
 
 ```bash
-doit            # all pulls, then link, panel, exhibits, and tests (in order)
+doit            # all pulls, then link, panel, exhibits, the report, and tests (in order)
 doit list       # see the tasks
 ```
 
@@ -80,6 +80,10 @@ plugged in with the lid open: closing the lid still sleeps it.
 | `oib_regimes` | `oib_regimes.py` | a few seconds | `_output/oib_regimes_fm.{csv,tex}`, `oib_regimes_horizons.csv`, `oib_regimes_long_short.{csv,tex}`, `oib_regimes.png`, `oib_regimes_statement.tex` |
 | `oib_earnings` | `oib_earnings.py` | ~1 min, ~11 GB peak memory | `_output/ea_sample.csv`, `ea_event_time.{csv,png}`, `ea_car_sorts.tex`, `ea_regressions.tex`, `ea_fm_eventday.tex` |
 | `signing_divergence` (extension) | `signing_divergence.py exhibits` | <1 min | `_output/signing_divergence_monthly.{csv,parquet}`, `signing_divergence.png` |
+| `weekly_imbalance` | `weekly_imbalance.py` | a few seconds | `_output/weekly_panel_iqr.csv`, `weekly_panel_ranks.csv`, `weekly_panel.png` |
+| `tick_size_pilot` | `tick_size_pilot.py --volume-only` | a few seconds; downloads FINRA's public roster | `_output/tick_pilot_panel_{periods,monthly,balanced,links}.csv`, `tick_pilot_panel_monthly.png` |
+| `report_numbers` | `build_report.py` | a second | `_output/report_numbers.tex`, `report_table_{deciles,regimes,earnings}.tex` |
+| `compile_latex_docs:retail_flow` | `latexmk` on `reports/retail_flow.tex` | ~20 s; needs `latexmk` and `pdflatex` (TeX Live or MacTeX) | `reports/retail_flow.pdf` |
 
 You do not need the full TAQ pull to work on the paper sample. Pull 2010-2015
 of TAQ (`scripts/pull_taq_resumable.sh --start 2010-01-01 --end 2015-12-31`).
@@ -555,11 +559,35 @@ series starts above the implied level.
 The write-up is the chartbook page `02_signing_divergence`, built by
 `doit run_notebooks` and `doit build_chartbook_site`.
 
+### 7. The report
+
+`reports/retail_flow.tex` is the project's LaTeX document, and `doit` compiles
+it to `reports/retail_flow.pdf`. Nothing in it is typed by hand:
+
+- Every number in the text is a LaTeX macro. `build_report.py` computes each
+  one from the tables in `_output/` and writes them to
+  `_output/report_numbers.tex`. The three tables in the text come from the same
+  script.
+- The appendix reads every table and figure the pipeline writes straight from
+  `_output/`, each with a line on what it shows. The one exception is the
+  extension's figure (Section 6), which is still in a document of its own,
+  `reports/signing_divergence.tex`. That one is not in the default run:
+  `doit compile_latex_docs:signing_divergence` compiles it.
+- `test_build_report.py` fails if the report uses a number the script does not
+  define, or if a table or figure in `_output/` is missing from the report.
+
+The report's two side analyses, `weekly_imbalance.py` and `tick_size_pilot.py`,
+run on the built panel as part of `doit`. `reports/weekly_imbalance.md` and
+`reports/tick_size_pilot.md` describe earlier runs of the same scripts on the
+unscreened TAQ files, so their numbers differ from the report's. The pilot
+script's regression step is not part of the pipeline: it stops on the real data
+(see `task_tick_size_pilot` in `dodo.py`).
+
 ## Project template
 
 The rest of this README describes the cookiecutter-chartbook template. The
-template's example tasks (notebook, LaTeX reports, chartbook site) are not part
-of the default `doit` run; run them by name.
+template's example tasks (notebook, chartbook site) are not part of the default
+`doit` run; run them by name.
 
 ### Other commands
 

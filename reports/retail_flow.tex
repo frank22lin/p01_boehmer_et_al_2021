@@ -1,0 +1,228 @@
+% The report. Every number in the text is a macro from _output/report_numbers.tex and
+% every table and figure is read from _output, so nothing here is typed by hand.
+% Build it with `doit` (tasks report_numbers and compile_latex_docs).
+\documentclass[10pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[letterpaper,left=.82in,right=.82in,top=.73in,bottom=.72in]{geometry}
+\usepackage{booktabs,multirow,xcolor,graphicx,float}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[hidelinks]{hyperref}
+\definecolor{ink}{HTML}{173F44}
+\definecolor{accent}{HTML}{095E67}
+\definecolor{rust}{HTML}{A55F29}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt plus .1pt}
+\raggedbottom
+\newcommand{\titleline}[1]{{\color{ink}\LARGE\bfseries #1\par}\smallskip}
+\newcommand{\subhead}[1]{\medskip{\large\color{ink}\bfseries #1\par}\nopagebreak\smallskip\nopagebreak}
+\newcommand{\capline}[1]{\medskip{\sffamily\bfseries\small #1\par}}
+\newcommand{\tnote}[1]{{\small\itshape #1\par}}
+\newcommand*{\PathToOutput}{../_output}
+\input{\PathToOutput/report_numbers.tex}
+% Appendix exhibits: a table or a figure straight from the pipeline, with one line on what it shows.
+\newcommand{\exhibittable}[2]{\par\noindent\parbox{\linewidth}{\small\itshape #2}\par\nopagebreak\input{\PathToOutput/#1.tex}}
+\newcommand{\exhibitfigure}[3][.86]{\begin{figure}\centering
+\includegraphics[width=#1\linewidth]{\PathToOutput/#2}\caption{#3}\end{figure}}
+\begin{document}
+
+\titleline{Does retail buying still predict stock returns?}
+
+{\large\itshape A replication of Boehmer, Jones, Zhang, and Zhang through 2025\par}
+
+In \PaperPeriod{}, moving from the 25th to the 75th percentile of retail buying predicted \IqrBpPaper{} basis points of additional return over the next week. The original paper found \IqrBpPaperBJZZ{}. The gap fell to \IqrBpAfter{} basis points in \AfterPeriod{}. Small stocks still showed a clear return spread, even when the value-weighted portfolio across all stocks earned little.\par
+
+\subhead{Measuring retail activity}
+
+An off-exchange buy filled at \$20.0099 saves the buyer a fraction of a cent against a \$20.01 offer. Boehmer et al. (2021) use that price improvement to infer trade direction. We classify an off-exchange print as a buy when its fraction of a cent lies strictly between 0.6 and 1, and as a sell when it lies strictly between 0 and 0.4. Whole pennies and the middle band remain unsigned.\par
+
+We link daily TAQ trades to CRSP common stocks on the NYSE, Amex, and Nasdaq and require a prior month-end price of at least \$1. Across the \StockDaysMillions{} million stock-days with signed trades in \PaperPeriod{}, classified buys and sells account for \RetailShareAgg\% of total share volume. Giving each stock-day equal weight raises the average to \RetailShareEw\%.\par
+
+\capline{Figure 1. Share of monthly trading volume classified as retail}
+
+\begin{center}\includegraphics[width=.6\linewidth]{\PathToOutput/retail_share_timeseries.png}\end{center}
+
+\tnote{Each month pools share volume across the panel. The round-lot series removes trades below 100 shares from both totals. Odd lots began appearing on the consolidated tape in December 2013. Panel B splits the all-sizes series by firm size.}
+
+\capline{Table 1. Classified share of volume by firm-size decile (\%)}
+
+\begin{center}\small\setlength{\tabcolsep}{3pt}
+\input{\PathToOutput/report_table_deciles.tex}
+\end{center}
+
+\tnote{Decile 1 contains the smallest firms. We assign deciles using prior month-end NYSE size breakpoints and pool share volume within each decile and period.}
+
+The increase is visible at both ends of the size distribution. Classified flow rose from \ShareSmallPaper\% to \ShareSmallAfter\% of volume in the smallest decile and from \ShareLargePaper\% to \ShareLargeAfter\% in the largest. The round-lot series also rose, so the change in odd-lot reporting cannot explain the whole increase.\par
+
+\clearpage
+
+\titleline{From order imbalance to next-week returns}
+
+Daily imbalance is buy shares minus sell shares divided by their sum. Days without a signed trade have no imbalance value. In \PaperPeriod{} the mean was \OibMean{}, close to the paper's \OibMeanBJZZ{}. The middle half of stock-days ranged from \OibQone{} to \OibQthree{}. Imbalance varied more among small firms than large firms (standard deviations of \OibStdSmall{} and \OibStdLarge{}) and among low-priced stocks than high-priced stocks (\OibStdLowPrice{} and \OibStdHighPrice{}).\par
+
+Buying persisted briefly. The median within-stock correlation fell from \AutocorrOne{} at one trading day to \AutocorrTwenty{} at twenty. Our weekly signal averages a stock's daily imbalances over the last five sessions with missing values omitted.\par
+
+\subhead{How long does the signal last?}
+
+Each day we regress next-week returns on imbalance, past returns, turnover, volatility, size, and book-to-market. The Fama--MacBeth estimate averages the daily slopes. Closing quote midpoints limit bid--ask bounce. Newey--West standard errors account for overlapping weeks. Our signal has a narrower range than the paper's, so we compare the return across each sample's middle half.\par
+
+Buying the highest imbalance quintile and shorting the lowest, with value weights on each side, earned \LongShortBp{} basis points in the first week before costs (\LongShortBpBJZZ{} in the paper). Forecasting each future week separately, we still find an effect in week eight (t = \HorizonEightT{}). By week ten it is small and imprecise (t = \HorizonTenT{}).\par
+
+\capline{Table 2. Next-week predictability before and after the commission cuts}
+
+\begin{center}\small\setlength{\tabcolsep}{3pt}
+\input{\PathToOutput/report_table_regimes.tex}
+\end{center}
+
+\tnote{The slope is basis points of next-week midpoint return per unit of volume imbalance. Alpha is the quintile portfolio's weekly Fama--French three-factor alpha in basis points, before trading costs. Parentheses give t-statistics.}
+
+The all-stock slope weakened before brokers cut commissions (t = \RegimeDiffT{} for the change from \PaperPeriod{}). During the boom it recovered to a level statistically indistinguishable from the original. In the last regime the small-stock portfolio earned \SmallAlphaLateBp{} basis points of weekly alpha, while the all-stock estimate was close to zero. Other changes during these years make it difficult to isolate the effect of commissions.\par
+
+\subhead{Does the weekly formula change which stocks we pick?}
+
+A quiet Monday counts as much as a busy Friday in our baseline. Pooling shares gives the busier day more weight. In the \PaperPeriod{} panel, pooling replaced \WeeklyLongReplaced\% of long-quintile selections and \WeeklyShortReplaced\% of short selections. The signal changed sign in \WeeklySignFlip\% of stock-windows. The return effect of those substitutions remains open.\par
+
+\clearpage
+
+\titleline{Retail flow around earnings announcements}
+
+We match I/B/E/S releases to CRSP, cross-check dates against Compustat, and assign releases at or after 4 p.m. Eastern to the next session. In both samples, average flow tilted toward buying the day before earnings and toward selling on the announcement session.\par
+
+Heavier buying in the five days before a release predicted a greater chance of a positive earnings surprise in both samples (t = \PosSurpriseTPaper{} and \PosSurpriseTAfter{}). To measure the return difference, we rank announcements by pre-release buying within each quarter and compare the top and bottom fifths.\par
+
+\capline{Table 3. Market-adjusted return spread by pre-announcement buying}
+
+\begin{center}\small\setlength{\tabcolsep}{3pt}
+\input{\PathToOutput/report_table_earnings.tex}
+\end{center}
+
+\tnote{Entries are cumulative basis points for the top quintile minus the bottom quintile, before costs. Parentheses give t-statistics. The announcement-window sorts cover \EaEventsPaper{} events in \PaperPeriod{} and \EaEventsAfter{} in \AfterPeriod{}.}
+
+The two-session spread fell from \EaSpreadPaper{} basis points to \EaSpreadAfter{}. Only the first estimate is distinguishable from zero, and we have no direct test of the change. The drift over days 2--20 was more consistent. The high-buying group outperformed by about half a percentage point in both samples.\par
+
+\subhead{What the Tick Size Pilot reveals}
+
+The Tick Size Pilot changed the price increments available for a set of stocks. We linked \PilotLinked{} of the \PilotRoster{} securities on FINRA's roster to CRSP and measured, for those in our panel, the fraction of off-exchange shares the rule could sign before the rollout (January--September 2016) and during the pilot (November 2016--September 2018). Table 1 uses volume across all venues.\par
+
+The control group's classified share rose from \PilotControlPre\% to \PilotControlDuring\%. Relative to that change, the nickel-quote group fell \PilotGOneFall{} percentage points. The two groups also subject to nickel trading rules fell \PilotGTwoFall{} and \PilotGThreeFall{} points. For example, a retail fill at exactly half a cent goes unsigned. Different execution prices can make household trading harder to see. The pilot's effect on return predictability remains open.\par
+
+\subhead{Interpretation}
+
+Through 2025, retail imbalance still predicted small-stock returns and post-earnings drift. The measurement has limits. Regular-hours TAQ volume exceeded CRSP full-day volume by over 2\% on \TaqAboveCrspPct\% of stock-days. In a test with known retail orders, Barber et al. (2024) found that the rule identified only 35\% of their trades. The evidence is stronger on what the pattern predicts than on who placed each order.\par
+
+{\footnotesize Boehmer, E., C. M. Jones, X. Zhang, and X. Zhang. 2021. ``Tracking Retail Investor Activity.'' Journal of Finance 76, 2249--2305. \href{https://doi.org/10.1111/jofi.13033}{DOI}.\par}
+
+{\footnotesize Barber, B. M., X. Huang, P. Jorion, T. Odean, and C. Schwarz. 2024. ``A (Sub)penny for Your Thoughts: Tracking Retail Investor Activity in TAQ.'' Journal of Finance 79, 2403--2427. \href{https://doi.org/10.1111/jofi.13334}{DOI}.\par}
+
+\clearpage
+
+\titleline{How the replication went}
+
+\subhead{Data sources}
+
+Everything is pulled from WRDS with the code in this repository: the TAQ millisecond trade files and daily master files, the CRSP daily stock file, Compustat annual fundamentals with the CRSP link, I/B/E/S announcement dates and surprises, and the Fama--French daily factors. The Tick Size Pilot roster is FINRA's public file. No data file is stored in the repository.\par
+
+\subhead{What worked}
+
+The descriptive statistics match the paper. Across the volumes and trade counts in its Table I, the largest gap in a mean or a standard deviation is \TableOneMaxGapPct\%, and the mean order imbalance is \OibMean{} against \OibMeanBJZZ{}. The main result replicates in sign, size and significance: the next-week coefficient has a t-statistic of \NextWeekT{} (\NextWeekTBJZZ{} in the paper) and an interquartile move in imbalance is worth \IqrBpPaper{} basis points a week against the paper's \IqrBpPaperBJZZ{}. The predictability is present in every size, price and turnover tercile, decays over about two months, and the long-short returns are within three of their own standard errors of the paper's at every horizon it reports. Tests in the pipeline hold each of these comparisons to a tolerance.\par
+
+\subhead{What did not}
+
+Three differences from the paper remain. The paper does not say how it scales the weekly imbalance: its interquartile range is \SignalIqrBJZZ{} and ours is \SignalIqr{}, so our raw coefficients are \CoefRatio{} times the paper's and only the interquartile return difference can be compared. With CRSP returns in place of bid--ask midpoint returns that difference is \IqrBpCrsp{} basis points against the paper's \IqrBpCrspBJZZ{}, about a third lower, and we have not found why. Our sample has \StockDaysGapPct\% more stock-days than the paper's, because our link from TAQ to CRSP keeps stocks the standard link misses.\par
+
+One problem is in our own data. TAQ volume is above CRSP volume by more than 2\% on \TaqAboveCrspPct\% of stock-days, where the tolerance we set was 2\% of stock-days. The cause is the trade pull: it counts the official opening print as a trade and uses the full-day window on days when the market closes early. The checks are in Table~\ref{tab:validation_checks} and the pattern over time is in Figure~\ref{fig:validation}. Fixing it needs the TAQ pull to be run again, which takes most of a day.\par
+
+\clearpage
+
+\titleline{Appendix: every table and figure the pipeline writes}
+
+\renewcommand{\thetable}{A\arabic{table}}
+\renewcommand{\thefigure}{A\arabic{figure}}
+\floatplacement{table}{H}
+\floatplacement{figure}{H}
+% The pipeline's tables are wider or taller than the page in places: shrink any that are.
+\let\plaintabular\tabular
+\let\endplaintabular\endtabular
+\newsavebox{\tablebox}
+\renewenvironment{tabular}[1]{\begin{lrbox}{\tablebox}\begin{plaintabular}{#1}}{\end{plaintabular}\end{lrbox}%
+\ifdim\wd\tablebox>\linewidth\resizebox{\linewidth}{!}{\usebox{\tablebox}}%
+\else\ifdim\dimexpr\ht\tablebox+\dp\tablebox\relax>.8\textheight\resizebox*{!}{.8\textheight}{\usebox{\tablebox}}%
+\else\usebox{\tablebox}\fi\fi}
+
+\subhead{Retail activity}
+
+\exhibittable{retail_summary_stats}{Stock-day volumes, trade counts and order imbalance are close to the paper's Table I, shown in the last two columns.}
+
+\exhibittable{retail_share_by_decile}{Identified retail trading is concentrated in the smallest firms and rose in every size decile after \PaperPeriod{}.}
+
+\exhibittable{oib_summary_stats}{The same comparison with medians and quartiles, for both periods and for odd lots alone.}
+
+\subhead{Order imbalance}
+
+\exhibitfigure{oib_daily_cross_section.png}{The typical stock's retail order imbalance stays close to zero on every day of the sample, and the spread across stocks has narrowed since \PaperPeriod{}.}
+
+\exhibittable{oib_by_size_price}{Order imbalance varies most across small and low-priced stocks, where retail trading is also the largest share of volume.}
+
+\exhibittable{oib_persistence}{Order imbalance is persistent, but only briefly: the autocorrelation falls from \AutocorrOne{} at one day to \AutocorrTwenty{} at twenty days.}
+
+\exhibitfigure{oib_persistence.png}{Persistence is strongest in large stocks and weaker after \PaperPeriod{} (Panel A). Order imbalance is positively related to the previous day's return and negatively to returns further back (Panel B).}
+
+\subhead{Return predictability}
+
+\exhibittable{oib_fm_next_week}{Past-week order imbalance predicts next-week returns in all four specifications and in both periods. The interquartile return difference is the number to compare with the paper.}
+
+\exhibittable{oib_fm_subgroups}{The predictability is present in every size, price and turnover tercile, and is strongest in small and low-priced stocks.}
+
+\exhibittable{oib_fm_horizons}{The predictability decays with the horizon and is indistinguishable from zero after about two months.}
+
+\exhibitfigure{oib_fm_horizons.png}{The return to an interquartile move in order imbalance falls with the horizon at close to the paper's rate (crosses), and is smaller at short horizons in \AfterPeriod{}.}
+
+\exhibittable{oib_long_short}{A value-weighted long-short portfolio formed on order imbalance earns a positive return that comes mostly from small stocks.}
+
+\exhibitfigure{oib_long_short_timeseries.png}{The one-week long-short return is positive on average in \PaperPeriod{} and has no visible trend afterwards, with much more variation from 2020.}
+
+\subhead{After the paper's sample}
+
+\exhibittable{oib_regimes_fm}{The next-week coefficient was smaller between 2016 and the commission cuts, and was not significantly different from its \PaperPeriod{} value during the retail boom or after it.}
+
+\tnote{\input{\PathToOutput/oib_regimes_statement.tex}}
+
+\exhibittable{oib_regimes_long_short}{In value-weighted portfolios the long-short alpha is no longer distinguishable from zero after \PaperPeriod{}. Among small stocks it remains positive in every regime.}
+
+\exhibitfigure{oib_regimes.png}{The predictability survived zero commissions and the retail boom in the average stock, but not among the largest stocks.}
+
+\subhead{Earnings announcements}
+
+\exhibitfigure{ea_event_time.png}{Retail investors buy on the day before an earnings announcement and return to net selling on the announcement day, and their share of volume peaks at the announcement, more sharply in \AfterPeriod{}.}
+
+\exhibittable{ea_car_sorts}{Announcements preceded by heavier retail buying earn higher returns, mostly as drift over days 2 to 20.}
+
+\exhibittable{ea_regressions}{Pre-announcement order imbalance predicts a positive earnings surprise and the post-announcement drift, with controls.}
+
+\exhibittable{ea_fm_eventday}{In \PaperPeriod{} the next-week predictability is no different on announcement days, as in the paper's Table XI. In \AfterPeriod{} it is larger on announcement days for the share-volume measure.}
+
+\subhead{The two tests of the measure}
+
+\exhibitfigure[.7]{weekly_panel.png}{Summing the five daily imbalances gives a range close to the paper's, and pooling shares over the week changes about a quarter of the stocks in each extreme quintile.}
+
+\exhibitfigure[.8]{tick_pilot_panel_monthly.png}{The share of off-exchange volume the rule can sign fell in all three Tick Size Pilot groups while the pilot ran and recovered when it ended. C is the control group; G1 to G3 are the test groups.}
+
+\subhead{Data validation}
+
+\exhibittable{validation_checks}{Every check that stops the pipeline passes. The checks that only flag are listed with their values, and the first is discussed in the section before this appendix.}
+
+\exhibittable{validation_volume_by_year}{In the median stock-day of every year, TAQ regular-hours volume is between \TaqCrspMedianMinPct\% and \TaqCrspMedianMaxPct\% of CRSP full-day volume, as expected when a 9:30 to 16:00 count is set against a full-day one.}
+
+\exhibittable{validation_volume_by_size}{The stock-days where TAQ volume is above CRSP volume are concentrated in the smallest size decile.}
+
+\exhibittable{validation_attrition}{How many stock-days each filter removes between the raw TAQ files and the panel.}
+
+\begin{figure}\centering
+\includegraphics[width=.86\linewidth]{\PathToOutput/validation_volume_coverage.png}
+\caption{TAQ volume tracks CRSP volume in every year, and the panel covers nearly all of the CRSP universe on every trading day.}\label{fig:validation}
+\end{figure}
+
+\tnote{\input{\PathToOutput/validation_volume_coverage_caption.tex}}
+
+\IfFileExists{\PathToOutput/validation_official_open.tex}{\exhibittable{validation_official_open}{On eight sample days, leaving out the official opening prints removes most of the stock-days where TAQ volume is above CRSP volume. This table is written by a separate task that queries WRDS.}}{}
+
+\end{document}

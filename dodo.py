@@ -22,8 +22,8 @@ DOIT_CONFIG = {
     "dep_file": "./.doit-db.sqlite",
     # `doit` with no arguments runs the data pipeline and tests only; the
     # template's example notebook, LaTeX and chartbook tasks run by name.
-    "default_tasks": ["config", "pull", "cusip_link", "retail_panel", "retail_share_exhibits", "oib_descriptives",
-                      "run_pytest"],
+    "default_tasks": ["config", "pull", "cusip_link", "retail_panel", "validate_panel", "retail_share_exhibits",
+                      "oib_descriptives", "run_pytest"],
 }
 
 
@@ -201,6 +201,29 @@ def task_retail_panel():
             DATA_DIR / "crsp_daily" / "_complete",
             DATA_DIR / "taq_retail" / "_complete",
         ],
+        "clean": True,
+    }
+
+
+def task_validate_panel():
+    """Data validation: the panel against CRSP volume, its identities, filter counts and coverage"""
+    # Listed right after retail_panel in default_tasks: a failed stop check
+    # exits non-zero, and doit then builds none of the exhibits after it.
+    return {
+        "actions": ["python ./src/validate_panel.py"],
+        "targets": [
+            OUTPUT_DIR / f
+            for f in [
+                "validation_checks.tex",
+                "validation_volume_by_year.tex",
+                "validation_attrition.tex",
+                "validation_volume_coverage.png",
+                "validation_volume_coverage_caption.tex",
+            ]
+        ],
+        "file_dep": ["./src/validate_panel.py", "./src/retail_classification.py", "./src/retail_share_exhibits.py",
+                     "./src/oib_descriptives.py", "./src/settings.py", DATA_DIR / "retail_panel" / "_complete",
+                     DATA_DIR / "crsp_daily" / "_complete", OUTPUT_DIR / "panel_attrition.csv"],
         "clean": True,
     }
 

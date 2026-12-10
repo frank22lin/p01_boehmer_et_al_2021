@@ -1,3 +1,10 @@
+"""Unit tests for weekly_imbalance.py (extension: weekly aggregation).
+
+They check the five-session weekly window across year ends and market holidays,
+that pooling volume over the week can reverse the sign of the imbalance and
+change portfolio membership, deterministic tie-breaking in the quartile sorts,
+and that a missing trading session is rejected.
+"""
 from datetime import date, timedelta
 
 import numpy as np

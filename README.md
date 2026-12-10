@@ -24,6 +24,8 @@ pip install -r requirements.txt # or: uv pip install -r requirements.txt
 (millisecond), CRSP, Compustat, I/B/E/S, and Fama-French.
 
 1. Copy `.env.example` to `.env` and set `WRDS_USERNAME=<your WRDS username>`.
+   Optionally set `DATA_DIR` / `OUTPUT_DIR` to keep the data elsewhere (the
+   defaults are `_data/` and `_output/` in the project folder).
 2. Create `~/.pgpass` so pulls never prompt for a password. It holds one line,
    and the file must be readable only by you:
    ```
@@ -100,9 +102,11 @@ on your machine. The script finds nothing missing and returns in a second or
 two without a WRDS login. For TAQ, the `_complete` file is what says no trading
 day is missing, since the list of days otherwise comes from WRDS.
 
-**Changing the window or the code.** Set `START_DATE` / `END_DATE`
-(YYYY-MM-DD) in `.env` to change the sample window. `doit` then reruns the
-pulls, which fetch only what is missing. Pulls never refetch what is on disk.
+**Changing the window or the code.** The sample window is `START_DATE` /
+`END_DATE` in `src/settings.py`. These are committed constants, never read
+from `.env`, so everyone who builds a commit gets the same results. To change
+the window, edit them there and commit. `doit` then reruns the pulls, which
+fetch only what is missing. Pulls never refetch what is on disk.
 After changing *how* data are pulled (e.g. the SQL in
 `retail_classification.py`), refetch with `--overwrite`, e.g.
 `python src/pull_taq_retail.py --overwrite`. Ctrl-C stops a TAQ pull after the

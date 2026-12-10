@@ -67,9 +67,9 @@ from wrds_utils import as_date
 
 DATA_DIR = Path(config("DATA_DIR"))
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))
-START_DATE = as_date(config("START_DATE"))  # .env may give a string
-END_DATE = as_date(config("END_DATE"))  # .env may give a string
-PAPER_END_DATE = as_date(config("PAPER_END_DATE"))  # .env may give a string
+START_DATE = as_date(config("START_DATE"))
+END_DATE = as_date(config("END_DATE"))
+PAPER_END_DATE = as_date(config("PAPER_END_DATE"))
 
 MIN_PRICE = 1.0
 PANEL_DIR = DATA_DIR / "retail_panel"  # one parquet per year

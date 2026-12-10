@@ -110,7 +110,7 @@ def task_config():
 
 PULL_DEP = ["./src/settings.py", "./src/wrds_utils.py"]
 
-# Rerun a pull when the sample window changes (e.g. END_DATE set in .env). The
+# Rerun a pull when the sample window changes (START_DATE/END_DATE in settings.py). The
 # pulls skip what is already on disk, so this only fetches what is missing. A
 # change to *how* data are pulled (e.g. the classification SQL) needs a refetch:
 # run the script with --overwrite (see README).
@@ -393,52 +393,6 @@ def task_signing_divergence():
     }
 
 
-def task_pull_template_crsp_monthly():
-    """Template example: CRSP monthly + index pull (not used by the pipeline)"""
-    return {
-        "actions": ["python ./src/pull_CRSP_stock.py"],
-        "targets": [DATA_DIR / "CRSP_monthly_stock.parquet"],
-        "file_dep": ["./src/settings.py", "./src/pull_CRSP_stock.py"],
-        "clean": [],
-    }
-
-
-def task_summary_stats():
-    """Generate summary statistics tables"""
-    file_dep = ["./src/example_table.py"]
-    file_output = [
-        "example_table.tex",
-        "pandas_to_latex_simple_table1.tex",
-    ]
-    targets = [OUTPUT_DIR / file for file in file_output]
-
-    return {
-        "actions": [
-            "python ./src/example_table.py",
-            "python ./src/pandas_to_latex_demo.py",
-        ],
-        "targets": targets,
-        "file_dep": file_dep,
-        "clean": True,
-    }
-
-
-def task_example_plot():
-    """Example plots"""
-    file_dep = [Path("./src") / file for file in ["example_plot.py"]]
-    file_output = ["example_plot.png"]
-    targets = [OUTPUT_DIR / file for file in file_output]
-
-    return {
-        "actions": [
-            "python ./src/example_plot.py",
-        ],
-        "targets": targets,
-        "file_dep": file_dep,
-        "clean": True,
-    }
-
-
 notebook_tasks = {
     "01_example_notebook_interactive.ipynb.py": {
         "path": "./src/01_example_notebook_interactive.ipynb.py",
@@ -503,11 +457,6 @@ def task_compile_latex_docs():
         "./reports/signing_divergence.tex",
         "./reports/bibliography.bib",
         OUTPUT_DIR / "signing_divergence.png",
-        # Generated inputs. The reports typeset a placeholder for a missing one
-        # instead of failing, so list them here to have doit build them first.
-        OUTPUT_DIR / "example_plot.png",
-        OUTPUT_DIR / "example_table.tex",
-        OUTPUT_DIR / "pandas_to_latex_simple_table1.tex",
     ]
     targets = [
         "./reports/report_example.pdf",

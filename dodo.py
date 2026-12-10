@@ -25,7 +25,8 @@ DOIT_CONFIG = {
     # oib_predictability is reached through oib_regimes' file_dep, but oib_earnings
     # is a leaf: leaving it out here means a plain `doit` never builds Task 4.
     "default_tasks": ["config", "pull", "cusip_link", "retail_panel", "validate_panel", "retail_share_exhibits",
-                      "oib_descriptives", "oib_predictability", "oib_regimes", "oib_earnings", "run_pytest"],
+                      "oib_descriptives", "oib_predictability", "oib_regimes", "oib_earnings",
+                      "signing_divergence", "run_pytest"],
 }
 
 
@@ -134,6 +135,16 @@ def task_pull():
         "actions": ["python ./src/pull_taq_retail.py"],
         "targets": [DATA_DIR / "taq_retail" / "_complete"],
         "file_dep": [*PULL_DEP, "./src/pull_taq_retail.py", "./src/retail_classification.py"],
+        "clean": [],
+        "verbosity": 2,
+    }
+    yield {
+        "uptodate": PULL_UPTODATE,
+        "name": "signing",
+        "doc": "Extension: TRF trades signed by both the BJZZ and midpoint rules, 3 days a month",
+        "actions": ["python ./src/signing_divergence.py pull"],
+        "targets": [DATA_DIR / "taq_signing" / "_complete"],
+        "file_dep": [*PULL_DEP, "./src/signing_divergence.py", "./src/retail_classification.py"],
         "clean": [],
         "verbosity": 2,
     }
@@ -359,6 +370,27 @@ def task_oib_earnings():
 ##########################################################
 
 
+def task_signing_divergence():
+    """Extension: monthly disagreement between the BJZZ sub-penny rule and NBBO midpoint signing"""
+    return {
+        "actions": ["python ./src/signing_divergence.py exhibits"],
+        "targets": [
+            OUTPUT_DIR / f
+            for f in [
+                "signing_divergence_monthly.parquet",
+                "signing_divergence_monthly.csv",
+                "signing_divergence.png",
+            ]
+        ],
+        "file_dep": ["./src/signing_divergence.py", "./src/retail_classification.py",
+                     "./src/build_retail_panel.py", "./src/build_taq_cusip_link.py",
+                     "./src/retail_share_exhibits.py", "./src/settings.py",
+                     DATA_DIR / "taq_signing" / "_complete", DATA_DIR / "retail_panel" / "_complete",
+                     DATA_DIR / "taq_cusip_link.parquet"],
+        "clean": True,
+    }
+
+
 def task_pull_template_crsp_monthly():
     """Template example: CRSP monthly + index pull (not used by the pipeline)"""
     return {
@@ -409,6 +441,14 @@ notebook_tasks = {
     "01_example_notebook_interactive.ipynb.py": {
         "path": "./src/01_example_notebook_interactive.ipynb.py",
         "file_dep": [],
+        "targets": [],
+    },
+    "02_signing_divergence.ipynb.py": {
+        "path": "./src/02_signing_divergence.ipynb.py",
+        "file_dep": [
+            "./src/signing_divergence.py",
+            OUTPUT_DIR / "signing_divergence_monthly.parquet",
+        ],
         "targets": [],
     },
 }

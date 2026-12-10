@@ -318,13 +318,68 @@ one sample Table I reports a single N for, stock-days with an identified
 retail trade: 5.08M of the panel's 5.41M, against the paper's 4.63M ("over 4.6
 million"; ~3,590 vs. ~3,000 stocks per day), partly because the CUSIP link
 recovers stocks the WRDS link misses. Identified retail volume runs about 4%
-above the paper's while total volume matches to within 1%. That gap survives
-dropping `from_cusip` stock-days, dropping size decile 1 and excluding odd
-lots, so it is not the wider cross-section; it is unexplained. The odd-lot
-panel compares against TRF odd lots (`offex_odd_vol`, `offex_odd_trd`, summed
+above the paper's while total volume matches to within 1%; the cause is
+average-price prints, measured below. The odd-lot panel compares against TRF
+odd lots (`offex_odd_vol`, `offex_odd_trd`, summed
 over the Z bins), which is what BJZZ's `oddvol` and `oddtrd` count; the
 panel's own all-venue `odd_vol` is 8x larger and is used only for the
 round-lot denominators.
+
+**Why identified retail volume runs about 4% high: average-price prints.**
+BJZZ's logic is that Regulation NMS bars sub-penny limit prices, so a
+sub-penny price on a TRF print means price improvement, and price improvement
+means a retail order. That has two systematic exceptions. The paper handles
+one, the midpoint of an odd-cent spread, by leaving 0.4 <= Z <= 0.6
+unclassified. The other it does not mention: a print whose price is derived
+from several executions rather than one, which lands on an arbitrary fraction
+of a cent for arithmetic reasons that have nothing to do with retail price
+improvement.
+
+`trade_filter_sql()` keeps every trade with `tr_corr = '00'` between 9:30 and
+16:00 and applies no sale-condition filter, so those prints are classified.
+Measured on WRDS over 72 days (the second Tuesday of each month, 2010-2015),
+TAQ sale conditions containing `B` or `W` are **4.91% of classified retail
+volume but only 2.35% of its trades**, so they average 948 shares against
+about 390 for the rest. Excluding them moves every Table I retail row from
++1.1% to +4.3% off the paper to within 1.4%, and lands the two scale-free
+statistics almost exactly:
+
+| | pipeline | excluding B/W | BJZZ |
+|---|---|---|---|
+| mean mrbvol | 44,285 (+4.3%) | 42,097 (-0.9%) | 42,481 |
+| mean mrsvol | 44,106 (+4.0%) | 41,952 (-1.1%) | 42,430 |
+| mean mrbtrd | 112.0 (+1.8%) | 109.4 (-0.5%) | 110 |
+| mean mrstrd | 109.2 (+1.1%) | 106.6 (-1.3%) | 108 |
+| avg retail trade size | 399.6 | 389.1 | 389.5 |
+| retail share of volume | 7.239% | 6.883% | 6.909% |
+
+Because these prints fall just above and just below a round penny with equal
+probability, they inflate buys and sells together. That is why the order
+imbalance matches the paper (`mroibvol` -0.037 vs. -0.038) while the levels do
+not, and why the gap survived dropping `from_cusip` stock-days, dropping size
+decile 1 and excluding odd lots.
+
+Two caveats. The daily share is variable: mean 4.99%, median 4.51%, standard
+deviation 2.19 points, range 1.32% to 11.72% across the 72 days, so the mean
+is pinned to about 4.5-5.5% rather than to a point. And it trends up over the
+sample, which matters for any comparison through time, including the
+retail-share figure and the Task 5 regimes:
+
+| | 2010 | 2011 | 2012 | 2013 | 2014 | 2015 |
+|---|---|---|---|---|---|---|
+| B/W, % of retail volume | 2.63 | 4.64 | 3.96 | 4.91 | 6.48 | 7.38 |
+| B/W, % of retail trades | 0.93 | 1.61 | 1.51 | 2.31 | 3.42 | 4.14 |
+| avg shares per B/W print | 1,460 | 1,243 | 1,195 | 1,037 | 819 | 710 |
+
+**The pipeline keeps these prints.** BJZZ never state which TRF prints they
+keep, so excluding them would be an undocumented deviation from the paper
+rather than a fix to it, and the Z-bin aggregates are built server-side
+without the sale condition, so changing it would need a full TAQ re-pull. The
+measurement above is recorded here instead, so the residual is attributed
+rather than open. In the TAQ consolidated-trade spec `W` is an average-price
+trade and `B` a bunched trade; both are priced off several executions, and the
+`B`-only prints in the sample average 26,167 shares, so neither is retail
+under any reading.
 
 Against BJZZ Tables III-VI (2010-2015, bid-ask returns): next-week `mroibvol`
 t-statistic 18.4 (paper 15.6), interquartile return difference 9.4 bp/week

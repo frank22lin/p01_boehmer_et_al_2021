@@ -22,8 +22,8 @@ from settings import config
 DOIT_CONFIG = {
     "backend": "sqlite3",
     "dep_file": "./.doit-db.sqlite",
-    # `doit` with no arguments runs the data pipeline, compiles the report and
-    # runs the tests; the template's example notebook and chartbook tasks run by name.
+    # `doit` with no arguments runs the data pipeline, compiles the report, builds
+    # the project site and runs the tests. The template's example notebook runs by name.
     # oib_predictability is reached through oib_regimes' file_dep, but oib_earnings
     # is a leaf: leaving it out here means a plain `doit` never builds Task 4.
     "default_tasks": ["config", "pull", "cusip_link", "retail_panel", "validate_panel", "retail_share_exhibits",
@@ -34,11 +34,11 @@ DOIT_CONFIG = {
 
 
 BASE_DIR = config("BASE_DIR")
+DOIT_CONFIG["default_tasks"].append("build_chartbook_site")
 DATA_DIR = config("DATA_DIR")
 MANUAL_DATA_DIR = config("MANUAL_DATA_DIR")
 OUTPUT_DIR = config("OUTPUT_DIR")
 OS_TYPE = config("OS_TYPE")
-USER = config("USER")
 
 # chartbook.toml declares where this lands, so dodo.py does not spell the path a second time.
 SIGNING_MONTHLY = data.path("signing_divergence_monthly")
@@ -534,33 +534,21 @@ def task_run_notebooks():
         }
 # fmt: on
 
-sphinx_targets = [
-    "./docs/index.html",
-]
-
-
 def task_build_chartbook_site():
-    """Compile Sphinx Docs"""
-    notebook_scripts = [
-        Path(notebook_tasks[notebook]["path"])
-        for notebook in notebook_tasks.keys()
-    ]
-    file_dep = [
-        "./README.md",
-        "./chartbook.toml",
-        *notebook_scripts,
-    ]
+    """Build the project catalog and execute the retail-flow tour on fresh results."""
+    import subprocess
 
+    deps = ["validate_panel", "retail_share_exhibits", "oib_descriptives",
+            "oib_predictability", "oib_regimes", "oib_earnings",
+            "compile_latex_docs:retail_flow"]  # the site links the report
+    # Additional research notebooks may have their own upstream data producers.
+    deps.extend(f"run_notebooks:{name}" for name in notebook_tasks if not name.startswith("01_example"))
     return {
-        "actions": [
-            "chartbook docs build -f",
-        ],  # Use docs as build destination
-        "targets": sphinx_targets,
-        "file_dep": file_dep,
-        "task_dep": [
-            "run_notebooks",
-        ],
-        "clean": True,
+        "actions": [(subprocess.check_call, [[sys.executable, "scripts/build_project_site.py",
+                                              "--outputs", str(OUTPUT_DIR)]])],
+        "task_dep": deps,
+        "uptodate": [False],
+        "verbosity": 2,
     }
 
 

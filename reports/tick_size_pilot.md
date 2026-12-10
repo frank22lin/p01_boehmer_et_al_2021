@@ -1,6 +1,6 @@
 # How the Tick Size Pilot affected retail trade classification
 
-> **Note.** The tables in this note come from an earlier run of the script on a raw TAQ archive outside the pipeline, so they differ from the report's. `doit` runs the same script on the screened panel; its results are in `reports/retail_flow.tex` and its figure is `_output/tick_pilot_panel_monthly.png`.
+> **Note.** The tables and figure in this note come from an earlier run of the script on a raw TAQ archive outside the pipeline, so they differ from the report's. `doit` runs the same script on the screened panel; its results are in `reports/retail_flow.tex` and its figure is `_output/tick_pilot_panel_monthly.png`.
 
 From January 2016 through September 2019, 942 daily TAQ files cover the pre-pilot, rollout, pilot and post-pilot periods. The outcome is the fraction of off-exchange share volume that the Boehmer, Jones, Zhang and Zhang (BJZZ) price rule identifies as a retail buy or sell. This is a measure of classification coverage. The data do not identify the total number of shares actually traded by retail investors.
 
@@ -15,7 +15,7 @@ From January 2016 through September 2019, 942 daily TAQ files cover the pre-pilo
 
 The control share rose 5.80 percentage points during the pilot. G2 fell 5.08 points and G3 fell 4.80. G1 also declined relative to control, which leaves smaller incremental gaps of 2.99 and 2.71 points for G2 and G3 relative to G1. All three treatment groups allowed specified exceptions. One relevant G2/G3 exception permitted retail orders receiving at least half a cent of improvement. A price exactly at the half-penny goes unsigned under BJZZ. Changes in execution prices, trading venues and the mix of trading can all affect the measured share. [SEC group definitions](https://www.sec.gov/data-research/tick-size-pilot-program)
 
-![Monthly share of off-exchange volume classified by BJZZ for each FINRA group, screened panel](../_output/tick_pilot_panel_monthly.png)
+![Monthly share of off-exchange volume classified by BJZZ for each FINRA group, TAQ archive run](tick_pilot/tick_pilot_raw_monthly.png)
 
 To check whether large stocks or changes in the sample drove the result, we also gave every stock equal weight and required positive off-exchange volume in all three comparison periods. Among these 1,716 stocks, the pre-to-during changes relative to control were −3.71 points in G1, −14.87 in G2 and −12.00 in G3. Requiring post-pilot observations selects surviving names. Both specifications give descriptive differences, without a formal test of the pilot's causal effect. [Equal-weight results](tick_pilot/tick_pilot_raw_balanced.csv)
 

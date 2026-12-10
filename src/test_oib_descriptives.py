@@ -3,13 +3,23 @@ import math
 import numpy as np
 import polars as pl
 
-from oib_descriptives import LAGS, MIN_PAIRS, _imbalance, _tercile, persistence
+from oib_descriptives import LAGS, MIN_PAIRS, _imbalance, _offex_odd, _tercile, persistence
+from retail_classification import BIN_NAMES
 
 
 def test_imbalance_null_without_trades():
     df = pl.DataFrame({"b": [3, 0, 0], "s": [1, 2, 0]})
     out = df.select(_imbalance("b", "s").alias("x"))["x"].to_list()
     assert out == [0.5, -1.0, None]
+
+
+def test_offex_odd_sums_the_trf_bins_and_ignores_the_all_venue_total():
+    # BJZZ's oddvol/oddtrd are off-exchange only, so the Z bins are summed and the
+    # panel's all-venue odd_vol/odd_trd are left out. Those were 8x and 7x the paper's.
+    bins = {f"{b}_odd_vol": [float(i + 1)] for i, b in enumerate(BIN_NAMES)}
+    df = pl.DataFrame({**bins, "odd_vol": [10_000.0]})
+    out = df.select(_offex_odd("vol").alias("x"))["x"].item()
+    assert out == sum(range(1, len(BIN_NAMES) + 1))
 
 
 def test_tercile_equal_counts_per_month_and_null_passthrough():

@@ -34,6 +34,8 @@ _docs/
 ##############
 #Excluded PDFs
 ##############
+# The BJZZ paper is copyrighted: keep a local copy for reading, never commit it.
+/paper.pdf
 # I've decided to exclude all PDFs unless they're in the literature or papers directory.
 # http://stackoverflow.com/questions/1248570/git-ignore-everything-except-subdirectory
 

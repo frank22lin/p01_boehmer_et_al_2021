@@ -291,9 +291,18 @@ CRSP volume to compare against, has not been examined.
 
 Against BJZZ Table I (2010-2015): `mroibvol` mean/sd -0.037/0.465 (paper
 -0.038/0.464), `mroibtrd` -0.031/0.434 (-0.032/0.437), and mean retail
-buy/sell volume 41.5k/41.4k shares (42.5k/42.4k). We have more stock-days than
-the paper (5.41M vs. "over 4.6 million"; ~3,590 vs. ~3,000 stocks per day),
-partly because the CUSIP link recovers stocks the WRDS link misses.
+buy/sell volume 44.3k/44.1k shares (42.5k/42.4k). Both summary tables use the
+one sample Table I reports a single N for, stock-days with an identified
+retail trade: 5.08M of the panel's 5.41M, against the paper's 4.63M ("over 4.6
+million"; ~3,590 vs. ~3,000 stocks per day), partly because the CUSIP link
+recovers stocks the WRDS link misses. Identified retail volume runs about 4%
+above the paper's while total volume matches to within 1%. That gap survives
+dropping `from_cusip` stock-days, dropping size decile 1 and excluding odd
+lots, so it is not the wider cross-section; it is unexplained. The odd-lot
+panel compares against TRF odd lots (`offex_odd_vol`, `offex_odd_trd`, summed
+over the Z bins), which is what BJZZ's `oddvol` and `oddtrd` count; the
+panel's own all-venue `odd_vol` is 8x larger and is used only for the
+round-lot denominators.
 
 Against BJZZ Tables III-VI (2010-2015, bid-ask returns): next-week `mroibvol`
 t-statistic 18.4 (paper 15.6), interquartile return difference 9.4 bp/week

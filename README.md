@@ -74,6 +74,7 @@ plugged in with the lid open: closing the lid still sleeps it.
 | `check_official_open` (not in the default run) | `check_official_open.py` | ~2 min, needs WRDS | `_output/validation_official_open.{csv,tex}` |
 | `retail_share_exhibits` | `retail_share_exhibits.py` | <1 min | `_output/retail_summary_stats.tex`, `retail_share_by_decile.tex`, `retail_share_timeseries.png` |
 | `oib_predictability` | `oib_predictability.py` | ~2 min, ~11 GB peak memory | `_output/oib_fm_next_week.tex`, `oib_fm_subgroups.tex`, `oib_fm_horizons.{tex,png}`, `oib_long_short.tex`, `oib_long_short_timeseries.png`, daily series `oib_fm_daily_coefs.parquet`, `oib_long_short_daily.parquet` |
+| `oib_regimes` | `oib_regimes.py` | a few seconds | `_output/oib_regimes_fm.{csv,tex}`, `oib_regimes_horizons.csv`, `oib_regimes_long_short.{csv,tex}`, `oib_regimes.png`, `oib_regimes_statement.tex` |
 | `oib_earnings` | `oib_earnings.py` | ~1 min, ~11 GB peak memory | `_output/ea_sample.csv`, `ea_event_time.{csv,png}`, `ea_car_sorts.tex`, `ea_regressions.tex`, `ea_fm_eventday.tex` |
 
 You do not need the full TAQ pull to work on the paper sample. Pull 2010-2015
@@ -176,6 +177,39 @@ Newey-West (5 lags) t-statistics. Long-short portfolios are value-weighted
 quintiles held for 1-12 weeks, with FF3 alphas and Hansen-Hodrick standard
 errors (5k lags). The module docstring lists every definition. The daily
 coefficient and portfolio series are saved, so subperiods need no rerun.
+
+**The update by regime** (`oib_regimes.py`, Task 5). The update period is split
+at two events that bear on the measure: 2019-10-01, when the large brokers went
+to zero commissions, and the end of the 2020-2021 retail boom. That gives four
+regimes: the paper sample (2010-2015), after the paper (2016 to September
+2019), zero commissions and the retail boom (October 2019 to 2021), and after
+the boom (2022-2025). The cut dates are constants in the module, set from the
+events and not from the results. The module reads the daily Fama-MacBeth
+coefficients and long-short returns that `oib_predictability.py` saves, so it
+reruns no regression. For each regime it reports the mean next-week coefficient
+with its Newey-West t-statistic (all stocks, and the small and large size
+terciles), the coefficient 1 to 12 weeks ahead, and the long-short return with
+its FF3 alpha. A later regime is compared with the paper sample by regressing
+the daily coefficients on regime dummies, so "smaller than 2010-2015" is tested
+directly. `oib_regimes_statement.tex` states the result in a paragraph written
+from the numbers.
+
+Result (`mroibvol`, bid-ask returns, next week):
+
+| Regime | Coefficient (t) | Different from 2010-2015? | Large stocks (t) | Long-short FF3 alpha (t) | Small-stock alpha (t) |
+|---|---|---|---|---|---|
+| Paper sample, 2010-2015 | 0.354% (18.4) | | 0.172% (4.5) | 0.119% (3.5) | 0.438% (13.4) |
+| After the paper, Jan 2016-Sep 2019 | 0.210% (7.0) | smaller (t -4.0) | 0.142% (2.4) | 0.026% (0.6) | 0.209% (5.0) |
+| Zero commissions and retail boom, Oct 2019-2021 | 0.413% (6.8) | no (t 0.9) | 0.275% (1.8) | 0.055% (0.7) | 0.303% (4.0) |
+| After the boom, 2022-2025 | 0.329% (4.9) | no (t -0.4) | -0.035% (-0.3) | -0.018% (-0.2) | 0.177% (2.8) |
+
+The paper's regression result held up. The coefficient fell by 40% in
+2016-September 2019, the regime that contains the tick size pilot, and returned
+to its 2010-2015 size after zero commissions and through the retail boom and
+after it. It is carried by small stocks: among the largest third of stocks it
+is not distinguishable from zero from October 2019 on. The value-weighted
+long-short return did not hold up for all stocks. Its alpha is insignificant in
+every regime after 2015, and stays significant among small stocks in all four.
 
 **Earnings announcements** (`oib_earnings.py`). I/B/E/S quarterly EPS
 announcements are linked to PERMNOs with the WRDS I/B/E/S-CRSP link (score <= 2).

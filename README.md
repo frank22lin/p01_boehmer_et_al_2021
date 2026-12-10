@@ -89,6 +89,14 @@ The CUSIP link matches TAQ symbols to master files with spaces removed
 day, the key maps to more than one PERMNO and is dropped as ambiguous rather
 than guessed.
 
+**Data copied from a teammate.** The three long pulls (`crsp_daily`,
+`taq_retail`, `taq_master`) look at what is on disk before they log in to WRDS.
+If you copy one of those folders into `_data/`, with its `_complete` file, the
+first `doit` still starts that pull script, because `doit` has no record of it
+on your machine. The script finds nothing missing and returns in a second or
+two without a WRDS login. For TAQ, the `_complete` file is what says no trading
+day is missing, since the list of days otherwise comes from WRDS.
+
 **Changing the window or the code.** Set `START_DATE` / `END_DATE`
 (YYYY-MM-DD) in `.env` to change the sample window. `doit` then reruns the
 pulls, which fetch only what is missing. Pulls never refetch what is on disk.

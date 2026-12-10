@@ -159,17 +159,21 @@ def main(overwrite: bool = False):
         return True
 
     MASTER_DIR.mkdir(parents=True, exist_ok=True)
-    db = connect()
-    try:
-        for path, fn in outputs.items():
-            if up_to_date(path):
-                print(f"{path.relative_to(DATA_DIR)}: exists, skipping")
-                continue
-            df = fn(db)
-            write_parquet_atomic(df, path)
-            print(f"{path.relative_to(DATA_DIR)}: {df.height:,} rows")
-    finally:
-        db.close()
+    todo = {}
+    for path, fn in outputs.items():
+        if up_to_date(path):
+            print(f"{path.relative_to(DATA_DIR)}: exists, skipping")
+        else:
+            todo[path] = fn
+    if todo:  # connect only if a file is missing: files copied in from a teammate need no WRDS login
+        db = connect()
+        try:
+            for path, fn in todo.items():
+                df = fn(db)
+                write_parquet_atomic(df, path)
+                print(f"{path.relative_to(DATA_DIR)}: {df.height:,} rows")
+        finally:
+            db.close()
     mark_complete(MASTER_DIR, START_DATE, END_DATE)
 
 

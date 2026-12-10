@@ -1,10 +1,13 @@
 [project]
+id = "frank22lin/p01_boehmer_et_al_2021"
 name = "p01_boehmer_et_al_2021"
 description = "Replication and extension of Boehmer, Jones, Zhang, and Zhang (2021), Tracking Retail Investor Activity"
+repo_url = "https://github.com/frank22lin/p01_boehmer_et_al_2021"
+site_url = "https://frank22lin.github.io/p01_boehmer_et_al_2021/"
 maintainer = "Franklin Liu"
 contributors = ["Franklin Liu"]
 os_compatibility = ["Windows", "Linux", "macOS"]
-requires_chartbook = ">=0.4.0"
+requires_chartbook = ">=0.6.0"
 
 [scripts]
 build = "doit"
@@ -12,10 +15,10 @@ build = "doit"
 [notebooks]
 
 
-[notebooks.01_example_notebook_interactive]
-name = "Example Notebook Interactive"
-description = "Example notebook for demonstrating how to construct a Chartbook notebook."
-path = "_output/01_example_notebook_interactive.ipynb"
+[notebooks.retail_flow_tour]
+name = "A tour of retail order flow"
+description = "Explore the cleaned monthly aggregates, the return estimates and a volume reconciliation."
+path = "_output/chartbook/retail_flow_tour.ipynb"
 
 
 [notebooks.02_signing_divergence]
@@ -44,3 +47,290 @@ keep = true
 
 [charts]
 
+
+[dataframes.retail_share_monthly]
+name = "Monthly classified volume share"
+docs = "Each row pools one calendar month of screened stock-days. The all-trades ratio divides classified buy and sell shares by total TAQ share volume. The round-lot ratio excludes odd lots from both totals."
+path = "_output/retail_share_monthly.csv"
+sources = ["NYSE TAQ / FINRA TRF", "CRSP daily and monthly stock files"]
+pull_method = "src/retail_share_exhibits.py"
+
+[dataframes.retail_share_by_decile]
+name = "Classified volume by size decile"
+docs = "NYSE market-cap breakpoints define ten groups at the prior month-end. Volume-weighted shares pool shares across the decile. Equal-weighted shares give each stock-day one vote."
+path = "_output/retail_share_by_decile.csv"
+sources = ["NYSE TAQ / FINRA TRF", "CRSP daily and monthly stock files"]
+pull_method = "src/retail_share_exhibits.py"
+
+[dataframes.retail_summary_stats]
+name = "Trading activity and imbalance on stock-days with signed trades"
+docs = "The original-sample summary uses stock-days with signed retail activity. Compare the mean and standard deviation with the BJZZ columns using the same units."
+path = "_output/retail_summary_stats.csv"
+sources = ["NYSE TAQ / FINRA TRF", "CRSP daily and monthly stock files"]
+pull_method = "src/retail_share_exhibits.py"
+
+[dataframes.oib_daily_cross_section]
+name = "Daily cross-section of retail imbalance"
+docs = "One row per trading day summarizes the stock-day distribution. Zero identified buying and selling gives a missing imbalance."
+path = "_output/oib_daily_cross_section.csv"
+sources = ["NYSE TAQ / FINRA TRF", "CRSP daily and monthly stock files"]
+pull_method = "src/oib_descriptives.py"
+
+[dataframes.oib_summary_stats]
+name = "Imbalance distribution and published benchmarks"
+docs = "Read the number of observations alongside the moments and quantiles. Trade-count and share-volume imbalance give different weights to large trades."
+path = "_output/oib_summary_stats.csv"
+sources = ["NYSE TAQ / FINRA TRF", "CRSP daily and monthly stock files"]
+pull_method = "src/oib_descriptives.py"
+
+[dataframes.oib_by_size_price]
+name = "Imbalance by size and price"
+docs = "Rows split the panel separately by size or share price. Compare dispersion and the fraction of stock-days with identified trades within the same period."
+path = "_output/oib_by_size_price.csv"
+sources = ["NYSE TAQ / FINRA TRF", "CRSP daily and monthly stock files"]
+pull_method = "src/oib_descriptives.py"
+
+[dataframes.oib_size_price_grid]
+name = "Size and price cross-sort"
+docs = "The grid cross-classifies stocks by size and price. Compare prices within one size group to hold that dimension fixed."
+path = "_output/oib_size_price_grid.csv"
+sources = ["NYSE TAQ / FINRA TRF", "CRSP daily and monthly stock files"]
+pull_method = "src/oib_descriptives.py"
+
+[dataframes.oib_persistence]
+name = "Within-stock persistence and lagged returns"
+docs = "Panel A reports median within-stock correlations on the market trading calendar. Panel B relates trading imbalance to past stock returns."
+path = "_output/oib_persistence.csv"
+sources = ["NYSE TAQ / FINRA TRF", "CRSP daily and monthly stock files"]
+pull_method = "src/oib_descriptives.py"
+
+[dataframes.oib_fm_next_week]
+name = "Next-week Fama–MacBeth estimates"
+docs = "The economic effect is the slope times the interquartile range. The output reports the return difference in percent, so multiply by 100 for basis points."
+path = "_output/oib_fm_next_week.csv"
+sources = ["NYSE TAQ / FINRA TRF", "CRSP stocks and quotes", "Compustat fundamentals and CCM links"]
+pull_method = "src/oib_predictability.py"
+
+[dataframes.oib_fm_horizons]
+name = "Predictability by forecast horizon"
+docs = "Each horizon forecasts returns during a single future week. The coefficient does not represent cumulative returns through that week."
+path = "_output/oib_fm_horizons.csv"
+sources = ["NYSE TAQ / FINRA TRF", "CRSP stocks and quotes", "Compustat fundamentals and CCM links"]
+pull_method = "src/oib_predictability.py"
+
+[dataframes.oib_fm_subgroups]
+name = "Predictability by size, price and turnover"
+docs = "Regressions are estimated separately by subgroup. Each subgroup uses its own interquartile range when computing the return spread."
+path = "_output/oib_fm_subgroups.csv"
+sources = ["NYSE TAQ / FINRA TRF", "CRSP stocks and quotes", "Compustat fundamentals and CCM links"]
+pull_method = "src/oib_predictability.py"
+
+[dataframes.oib_long_short]
+name = "Value-weighted long–short portfolios"
+docs = "Portfolios buy the top imbalance quintile and short the bottom quintile. Compare gross returns and three-factor alphas for the same holding period."
+path = "_output/oib_long_short.csv"
+sources = ["NYSE TAQ / FINRA TRF", "CRSP stocks and quotes", "Fama\u2013French factors"]
+pull_method = "src/oib_predictability.py"
+
+[dataframes.oib_regimes_fm]
+name = "Next-week slopes by market regime"
+docs = "Compare formation-period slopes and their direct differences from the original period. Separate within-period t-statistics alone cannot establish a change."
+path = "_output/oib_regimes_fm.csv"
+sources = ["NYSE TAQ / FINRA TRF", "CRSP stocks and quotes", "Compustat fundamentals and CCM links"]
+pull_method = "src/oib_regimes.py"
+
+[dataframes.oib_regimes_horizons]
+name = "Forecast horizon by market regime"
+docs = "Estimates show how the decay profile differs across formation periods. Compare the same signal and forecast horizon."
+path = "_output/oib_regimes_horizons.csv"
+sources = ["NYSE TAQ / FINRA TRF", "CRSP stocks and quotes", "Compustat fundamentals and CCM links"]
+pull_method = "src/oib_regimes.py"
+
+[dataframes.oib_regimes_long_short]
+name = "Portfolio alphas by market regime"
+docs = "Three-factor alphas describe value-weighted portfolios before costs. Compare the broad portfolio with the small-firm portfolio within a regime."
+path = "_output/oib_regimes_long_short.csv"
+sources = ["NYSE TAQ / FINRA TRF", "CRSP stocks and quotes", "Fama\u2013French factors"]
+pull_method = "src/oib_regimes.py"
+
+[dataframes.ea_event_time]
+name = "Retail activity in earnings event time"
+docs = "Trading day zero is the effective announcement session. Mean imbalance, abnormal classified share and cumulative abnormal returns are organized by event time and surprise group."
+path = "_output/ea_event_time.csv"
+sources = ["NYSE TAQ / FINRA TRF", "CRSP and CCM", "I/B/E/S quarterly earnings and forecasts", "Compustat"]
+pull_method = "src/oib_earnings.py"
+
+[dataframes.ea_sample]
+name = "Earnings announcement coverage"
+docs = "Coverage differs by outcome. The counts show how many events have a usable surprise, imbalance or return."
+path = "_output/ea_sample.csv"
+sources = ["NYSE TAQ / FINRA TRF", "CRSP and CCM", "I/B/E/S quarterly earnings and forecasts", "Compustat"]
+pull_method = "src/oib_earnings.py"
+
+[dataframes.ea_car_sorts]
+name = "Market-adjusted returns by pre-announcement buying"
+docs = "Events are sorted within calendar quarter on buying in the five prior trading days. Q5 minus Q1 is a market-adjusted spread in percentage units."
+path = "_output/ea_car_sorts.csv"
+sources = ["NYSE TAQ / FINRA TRF", "CRSP and CCM", "I/B/E/S quarterly earnings and forecasts", "Compustat"]
+pull_method = "src/oib_earnings.py"
+
+[dataframes.ea_regressions]
+name = "Quarterly announcement regressions"
+docs = "The surprise-sign and return regressions are estimated by quarter. Interpret slopes and t-statistics within the same outcome and specification."
+path = "_output/ea_regressions.csv"
+sources = ["NYSE TAQ / FINRA TRF", "CRSP and CCM", "I/B/E/S quarterly earnings and forecasts", "Compustat"]
+pull_method = "src/oib_earnings.py"
+
+[dataframes.ea_fm_eventday]
+name = "Announcement-day interactions"
+docs = "The interaction measures the incremental next-week slope on an announcement session. It is distinct from average announcement returns."
+path = "_output/ea_fm_eventday.csv"
+sources = ["NYSE TAQ / FINRA TRF", "CRSP and CCM", "I/B/E/S quarterly earnings and forecasts", "Compustat"]
+pull_method = "src/oib_earnings.py"
+
+[dataframes.validation_volume_by_year]
+name = "TAQ to CRSP volume reconciliation by year"
+docs = "Yearly summaries compare regular-hours TAQ volume to CRSP full-day volume. The upper-tail flag and the median measure different discrepancies."
+path = "_output/validation_volume_by_year.csv"
+sources = ["NYSE TAQ", "CRSP common-stock universe and share volume"]
+pull_method = "src/validate_panel.py"
+
+[dataframes.validation_volume_by_size]
+name = "Volume reconciliation by firm size"
+docs = "Breakdowns by size and trading calendar show where excess TAQ volume is concentrated."
+path = "_output/validation_volume_by_size.csv"
+sources = ["NYSE TAQ", "CRSP common-stock universe and share volume"]
+pull_method = "src/validate_panel.py"
+
+[dataframes.validation_checks]
+name = "Panel validation results and tolerances"
+docs = "Each check records its observed value, preset tolerance and result. Flags diagnose limitations while failed stop checks block the pipeline."
+path = "_output/validation_checks.csv"
+sources = ["NYSE TAQ", "CRSP common-stock universe and share volume"]
+pull_method = "src/validate_panel.py"
+
+[dataframes.validation_attrition]
+name = "Losses at each eligibility screen"
+docs = "Counts trace the sample across coverage and eligibility screens. The denominator for the stock-day coverage fraction is the CRSP universe."
+path = "_output/validation_attrition.csv"
+sources = ["NYSE TAQ", "CRSP common-stock universe and share volume"]
+pull_method = "src/validate_panel.py"
+
+[dataframes.cusip_link_validation]
+name = "Security linkage coverage and agreement"
+docs = "Overlap with the WRDS link provides a check on CUSIP security matches. Links available only from the fallback have no independent comparison in this table."
+path = "_output/cusip_link_validation.csv"
+sources = ["WRDS TAQ\u2013CRSP links", "TAQ master and CRSP names history"]
+pull_method = "src/build_taq_cusip_link.py"
+
+[dataframes.panel_attrition]
+name = "Stock-days retained by the panel build"
+docs = "Filter-step counts record how linking and the stock and price screens change the stock-day panel and security count."
+path = "_output/panel_attrition.csv"
+sources = ["NYSE TAQ", "WRDS and CUSIP-based TAQ\u2013CRSP links", "CRSP stocks"]
+pull_method = "src/build_retail_panel.py"
+
+[dataframes.tick_pilot_raw_monthly]
+name = "Pilot classification by month and assignment"
+docs = "The numerator is identified buy plus sell shares. The denominator is all off-exchange shares in the same assignment group and month."
+path = "reports/tick_pilot/tick_pilot_raw_monthly.csv"
+sources = ["NYSE TAQ / FINRA TRF", "WRDS security links", "FINRA Tick Size Pilot assignment roster"]
+pull_method = "src/tick_size_pilot.py"
+
+[dataframes.tick_pilot_raw_periods]
+name = "Pilot classification by period"
+docs = "The pooled comparison subtracts the control group's pre-to-pilot change from each assigned group's change."
+path = "reports/tick_pilot/tick_pilot_raw_periods.csv"
+sources = ["NYSE TAQ / FINRA TRF", "WRDS security links", "FINRA Tick Size Pilot assignment roster"]
+pull_method = "src/tick_size_pilot.py"
+
+[dataframes.tick_pilot_raw_balanced]
+name = "Equal-weight pilot results on a balanced cohort"
+docs = "Each stock gets equal weight and must be observed in all three comparison periods. This restriction selects surviving names."
+path = "reports/tick_pilot/tick_pilot_raw_balanced.csv"
+sources = ["NYSE TAQ / FINRA TRF", "WRDS security links", "FINRA Tick Size Pilot assignment roster"]
+pull_method = "src/tick_size_pilot.py"
+
+[dataframes.weekly_archive_ranks]
+name = "Portfolio membership across weekly signals"
+docs = "Tail retention measures the fraction of baseline quintile assignments retained under a different weekly formula. The archive precedes the common-stock panel screens."
+path = "reports/weekly_imbalance/weekly_archive_ranks.csv"
+sources = ["NYSE TAQ / FINRA TRF", "WRDS TAQ\u2013CRSP security links"]
+pull_method = "src/weekly_imbalance.py"
+
+[dataframes.weekly_archive_iqr]
+name = "Dispersion of alternative weekly signals"
+docs = "Interquartile ranges compare daily-mean, summed and pooled weekly signals. Restricting to five signed days separates rescaling from changes in weighting."
+path = "reports/weekly_imbalance/weekly_archive_iqr.csv"
+sources = ["NYSE TAQ / FINRA TRF", "WRDS TAQ\u2013CRSP security links"]
+pull_method = "src/weekly_imbalance.py"
+
+[charts.retail_share_timeseries]
+name = "Classified share of US equity volume"
+dataframe = "retail_share_monthly"
+docs = "The associated dataframe retail_share_monthly documents the inputs and links this exhibit to its producer."
+path = "_output/chartbook/retail_share_timeseries.html"
+description = "Compare all trades with round lots and see how the share varies by firm size."
+
+[charts.oib_daily_cross_section]
+name = "Distribution of daily imbalance"
+dataframe = "oib_daily_cross_section"
+docs = "The associated dataframe oib_daily_cross_section documents the inputs and links this exhibit to its producer."
+path = "_output/chartbook/oib_daily_cross_section.html"
+description = "The median and interquartile band track buying pressure across stocks on each trading day."
+
+[charts.oib_persistence]
+name = "Persistence of retail buying"
+dataframe = "oib_persistence"
+docs = "The associated dataframe oib_persistence documents the inputs and links this exhibit to its producer."
+path = "_output/chartbook/oib_persistence.html"
+description = "Within-stock correlations show how quickly today's buying pressure fades."
+
+[charts.oib_fm_horizons]
+name = "How long does retail buying predict returns?"
+dataframe = "oib_fm_horizons"
+docs = "The associated dataframe oib_fm_horizons documents the inputs and links this exhibit to its producer."
+path = "_output/chartbook/oib_fm_horizons.html"
+description = "Each horizon measures returns during one future week. The estimates fade as the forecast week moves further away."
+
+[charts.oib_regimes]
+name = "Return predictability across market regimes"
+dataframe = "oib_regimes_horizons"
+docs = "The associated dataframe oib_regimes_horizons documents the inputs and links this exhibit to its producer."
+path = "_output/chartbook/oib_regimes.html"
+description = "The rolling slope and horizon estimates put the zero-commission period and retail boom in context."
+
+[charts.oib_long_short_timeseries]
+name = "Long–short portfolio performance"
+dataframe = "oib_long_short"
+docs = "The associated dataframe oib_long_short documents the inputs and links this exhibit to its producer."
+path = "_output/chartbook/oib_long_short_timeseries.html"
+description = "Daily portfolio series underlie the figure. The linked table summarizes returns and factor alphas by holding period."
+
+[charts.ea_event_time]
+name = "Buying around earnings announcements"
+dataframe = "ea_event_time"
+docs = "The associated dataframe ea_event_time documents the inputs and links this exhibit to its producer."
+path = "_output/chartbook/ea_event_time.html"
+description = "Day zero is the first session assigned to the news. Compare buying before the release with the reaction afterward."
+
+[charts.validation_volume_coverage]
+name = "Does TAQ volume reconcile with CRSP?"
+dataframe = "validation_volume_by_year"
+docs = "The associated dataframe validation_volume_by_year documents the inputs and links this exhibit to its producer."
+path = "_output/chartbook/validation_volume_coverage.html"
+description = "Compare regular-hours TAQ volume to CRSP full-day volume and inspect coverage through time."
+
+[charts.tick_pilot_raw_monthly]
+name = "Classification during the Tick Size Pilot"
+dataframe = "tick_pilot_raw_monthly"
+docs = "The associated dataframe tick_pilot_raw_monthly documents the inputs and links this exhibit to its producer."
+path = "_output/chartbook/tick_pilot_raw_monthly.html"
+description = "Changes in the fraction of off-exchange volume signed by the price rule measure classifier coverage."
+
+[charts.weekly_archive]
+name = "Does weekly aggregation change portfolio membership?"
+dataframe = "weekly_archive_ranks"
+docs = "The associated dataframe weekly_archive_ranks documents the inputs and links this exhibit to its producer."
+path = "_output/chartbook/weekly_archive.html"
+description = "Pooling shares gives busy days more weight and changes which names enter the extreme quintiles."

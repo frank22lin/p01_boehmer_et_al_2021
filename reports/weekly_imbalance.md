@@ -1,6 +1,6 @@
 # How weekly aggregation changes the retail order-imbalance signal
 
-> **Note.** The tables in this note come from an earlier run of the script on a raw TAQ archive outside the pipeline, so they differ from the report's. `doit` runs the same script on the screened panel; its results are in `reports/retail_flow.tex` and its figure is `_output/weekly_panel.png`.
+> **Note.** The tables and figure in this note come from an earlier run of the script on a raw TAQ archive outside the pipeline, so they differ from the report's. `doit` runs the same script on the screened panel; its results are in `reports/retail_flow.tex` and its figure is `_output/weekly_panel.png`.
 
 Pooling identified buy and sell shares across five sessions replaced **23.6% of the long-quintile names and 23.9% of the short-quintile names** selected by the project's current signal in 2010–2015. The signal even reversed direction in 13.0% of stock-windows. Simply summing the five daily ratios had a much smaller effect on portfolio membership, despite a much larger effect on the signal's numerical scale.
 
@@ -31,7 +31,7 @@ Each formation day, the highest fifth of stocks forms the long portfolio and the
 
 The sum is the closest of the three constructions to the paper's reported IQR in its sample period. The archive uses a broader universe, and the authors' exact implementation was not verified. These results establish sensitivity of the signal and portfolio membership. Realized returns and portfolio turnover over time are separate outcomes.
 
-![Annual interquartile ranges and agreement between portfolio assignments, screened panel](../_output/weekly_panel.png)
+![Annual interquartile ranges and agreement between portfolio assignments, TAQ archive run](weekly_imbalance/weekly_archive.png)
 
 ## Data and reproducibility
 

@@ -83,7 +83,15 @@ from build_retail_panel import scan_retail_panel
 from oib_descriptives import _style
 from pull_crsp_daily import load_crsp_daily
 from pull_fama_french import load_ff_daily
-from retail_share_exhibits import BLUE, GRID, INK, INK2, ORANGE, _events
+from retail_share_exhibits import (
+    BLUE,
+    GRID,
+    INK,
+    INK2,
+    ORANGE,
+    _events,
+    write_latex_table,
+)
 from settings import config
 from wrds_utils import as_date
 
@@ -553,7 +561,7 @@ def long_short_table(ls: pl.DataFrame, ffw: pl.DataFrame, period: str) -> pd.Dat
 
 # --- exhibits --------------------------------------------------------------
 def _tex(df: pd.DataFrame, path: Path, caption: str, label: str, fmt: str = "%.4f", **kw):
-    df.to_latex(path, float_format=fmt, na_rep="", caption=caption, label=label, **kw)
+    write_latex_table(df, path, caption, label, float_format=fmt, **kw)
 
 
 def table3_tex(t3: pd.DataFrame) -> pd.DataFrame:

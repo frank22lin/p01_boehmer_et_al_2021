@@ -53,7 +53,16 @@ import polars as pl
 
 from build_retail_panel import scan_retail_panel
 from retail_classification import BIN_NAMES
-from retail_share_exhibits import AQUA, BLUE, GRID, INK, INK2, ORANGE, _events
+from retail_share_exhibits import (
+    AQUA,
+    BLUE,
+    GRID,
+    INK,
+    INK2,
+    ORANGE,
+    _events,
+    write_latex_table,
+)
 from settings import config
 from wrds_utils import as_date
 
@@ -313,7 +322,7 @@ def plot_persistence(p: pd.DataFrame, path: Path):
 
 
 def _latex(df: pd.DataFrame, path: Path, caption: str, label: str, **kw):
-    df.to_latex(path, float_format="%.3f", na_rep="", caption=caption, label=label, **kw)
+    write_latex_table(df, path, caption, label, **kw)
 
 
 def main():

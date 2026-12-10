@@ -1,0 +1,6 @@
+step,stock_days,permnos
+"CRSP common stocks, NYSE/Amex/Nasdaq",15360261,7957
+TAQ symbol-days linked to a PERMNO,30953786,18946
+"TAQ PERMNO-days (CRSP sample, ambiguous symbol links dropped)",15193752,7957
+Matched TAQ x CRSP,15193752,7957
+Price >= $1 at previous month-end (final panel),14446647,7861

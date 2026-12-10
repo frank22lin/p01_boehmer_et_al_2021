@@ -92,20 +92,24 @@ def pull_crsp_daily(start=START_DATE, end=END_DATE, out_dir=CRSP_DIR, overwrite=
     s, e = lead_in.strftime("%Y-%m-%d"), end.strftime("%Y-%m-%d")
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    # keepalives + statement timeout, so a dropped session raises instead of hanging
-    db = connect()
-    try:
-        for y in range(lead_in.year, end.year + 1):
-            path = out_dir / f"{y}.parquet"
-            lo, hi = max(s, f"{y}-01-01"), min(e, f"{y}-12-31")
-            if path.exists() and not overwrite and parquet_covers(path, lo, hi):
-                print(f"{y}: exists and covers {lo}..{hi}, skipping")
-                continue
-            df = pull_crsp_daily_year(y, s, e, db)
-            write_parquet_atomic(df, path)
-            print(f"{y}: {df.height:,} rows, {df['permno'].n_unique():,} permnos")
-    finally:
-        db.close()
+    todo = []
+    for y in range(lead_in.year, end.year + 1):
+        path = out_dir / f"{y}.parquet"
+        lo, hi = max(s, f"{y}-01-01"), min(e, f"{y}-12-31")
+        if path.exists() and not overwrite and parquet_covers(path, lo, hi):
+            print(f"{y}: exists and covers {lo}..{hi}, skipping")
+        else:
+            todo.append(y)
+    if todo:  # connect only if a year is missing: a folder copied in from a teammate needs no WRDS login
+        # keepalives + statement timeout, so a dropped session raises instead of hanging
+        db = connect()
+        try:
+            for y in todo:
+                df = pull_crsp_daily_year(y, s, e, db)
+                write_parquet_atomic(df, out_dir / f"{y}.parquet")
+                print(f"{y}: {df.height:,} rows, {df['permno'].n_unique():,} permnos")
+        finally:
+            db.close()
     mark_complete(out_dir, start, end)
 
 

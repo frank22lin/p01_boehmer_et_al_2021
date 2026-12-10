@@ -22,7 +22,8 @@ DOIT_CONFIG = {
     "dep_file": "./.doit-db.sqlite",
     # `doit` with no arguments runs the data pipeline and tests only; the
     # template's example notebook, LaTeX and chartbook tasks run by name.
-    "default_tasks": ["config", "pull", "cusip_link", "retail_panel", "retail_share_exhibits", "run_pytest"],
+    "default_tasks": ["config", "pull", "cusip_link", "retail_panel", "retail_share_exhibits", "oib_descriptives",
+                      "run_pytest"],
 }
 
 
@@ -218,6 +219,27 @@ def task_retail_share_exhibits():
             ]
         ],
         "file_dep": ["./src/retail_share_exhibits.py", "./src/settings.py", DATA_DIR / "retail_panel" / "_complete"],
+        "clean": True,
+    }
+
+
+def task_oib_descriptives():
+    """Task 2: order imbalance descriptives (Table I, Figure 2, Appendix Figure A2, size and price)"""
+    return {
+        "actions": ["python ./src/oib_descriptives.py"],
+        "targets": [
+            OUTPUT_DIR / f
+            for f in [
+                "oib_summary_stats.tex",
+                "oib_daily_cross_section.png",
+                "oib_persistence.tex",
+                "oib_persistence.png",
+                "oib_by_size_price.tex",
+                "oib_size_price_grid.csv",
+            ]
+        ],
+        "file_dep": ["./src/oib_descriptives.py", "./src/retail_share_exhibits.py", "./src/settings.py",
+                     DATA_DIR / "retail_panel" / "_complete"],
         "clean": True,
     }
 

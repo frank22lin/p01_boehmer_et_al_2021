@@ -5,6 +5,14 @@ p01_boehmer_et_al_2021
 
 Replication and extension of Boehmer, Jones, Zhang, and Zhang (2021), Tracking Retail Investor Activity
 
+## Project site
+
+[Browse the ChartBook](https://frank22lin.github.io/p01_boehmer_et_al_2021/) or [read the report](retail_flow.pdf). The site includes a Jupyter walkthrough, the chart catalog, and source records for the research tables.
+
+From the repository root, install the project requirements and run `python scripts/build_project_site.py --snapshot` to build from the submitted aggregate exhibits without a WRDS account. Open `docs/index.html`. A full `doit` rebuild also renders the site from your current analysis outputs.
+
+GitHub Actions builds the snapshot on pull requests and deploys it after merge to `main`. A maintainer enables the first deployment under **Settings → Pages → Source → GitHub Actions**. If the first deployment predates that setting, run the **Project ChartBook** workflow from the Actions tab.
+
 ## Data pipeline
 
 The pipeline implements the Boehmer, Jones, Zhang, and Zhang (2021) retail
@@ -537,7 +545,7 @@ The write-up is the chartbook page `02_signing_divergence`, built by
 ## Project template
 
 The rest of this README describes the cookiecutter-chartbook template. The
-template's example tasks (notebook, LaTeX reports, chartbook site) are not part
+template's example tasks (notebook and LaTeX reports) are not part
 of the default `doit` run; run them by name.
 
 ### Other commands

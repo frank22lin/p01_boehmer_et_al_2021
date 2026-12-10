@@ -178,6 +178,28 @@ quintiles held for 1-12 weeks, with FF3 alphas and Hansen-Hodrick standard
 errors (5k lags). The module docstring lists every definition. The daily
 coefficient and portfolio series are saved, so subperiods need no rerun.
 
+**Known deviation: the paper never defines its scaling.** Every BJZZ table
+caption calls the regressor a "scaled marketable retail order imbalance"
+measure, but no equation, caption or footnote in the paper says what the
+scaling is, and the paper contains no sentence defining it. Equations (1)-(4)
+define `mroibvol` and `mroibtrd` as `(buy - sell) / (buy + sell)`, which is
+bounded in [-1, 1]; this pipeline regresses that measure on its original
+scale, averaged over the five formation days.
+
+The paper's own numbers show its Table III regressor is not on that scale.
+BJZZ Table I puts the *daily* `mroibvol` quartiles at -0.301 and 0.217, an
+interquartile range of 0.518, and averaging over a week shrinks the range
+further. Table III nonetheless reports an interquartile range of 1.1888 for
+`mroib(w-1)`, which the [-1, 1] measure cannot produce. So some rescaling
+happens between Table I and Table III that the paper does not describe.
+
+The consequence is that raw coefficients are not comparable: ours are about
+4x the paper's, matching the 4.5x ratio of the two interquartile ranges
+(1.1888 vs. our 0.2647). Coefficient x IQR is the comparable quantity, and it
+is what `iqr_ret_diff_pct` reports in `_output/oib_fm_next_week.csv` and
+`oib_fm_subgroups.csv`. t-statistics, R2, the horizon decay and the portfolio
+returns are all scale-free and compare directly.
+
 **The update by regime** (`oib_regimes.py`, Task 5). The update period is split
 at two events that bear on the measure: 2019-10-01, when the large brokers went
 to zero commissions, and the end of the 2020-2021 retail boom. That gives four
@@ -311,8 +333,9 @@ weeks and gone by 10-12, with no reversal, as in Table V. The one-week
 value-weighted long-short return is 0.135% (t 4.0) vs. 0.092% (t 2.7), and
 small-cap alpha 0.44% (0.40%). Our raw coefficients are ~4x the paper's because
 our interquartile range of `mroib(w-1)` is 0.26 vs. their 1.19, and the paper
-does not say how it scales the weekly measure. Coefficient x IQR is the
-comparable number.
+never defines the scaling behind that number (see "Known deviation: the paper
+never defines its scaling" above). Coefficient x IQR is the comparable
+number.
 
 ## Project template
 

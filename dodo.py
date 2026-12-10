@@ -15,6 +15,8 @@ import shutil
 from os import environ
 from pathlib import Path
 
+from chartbook import data
+
 from settings import config
 
 DOIT_CONFIG = {
@@ -25,7 +27,8 @@ DOIT_CONFIG = {
     # oib_predictability is reached through oib_regimes' file_dep, but oib_earnings
     # is a leaf: leaving it out here means a plain `doit` never builds Task 4.
     "default_tasks": ["config", "pull", "cusip_link", "retail_panel", "validate_panel", "retail_share_exhibits",
-                      "oib_descriptives", "oib_predictability", "oib_regimes", "oib_earnings", "run_pytest"],
+                      "oib_descriptives", "oib_predictability", "oib_regimes", "oib_earnings",
+                      "signing_divergence", "run_pytest"],
 }
 
 
@@ -35,6 +38,9 @@ MANUAL_DATA_DIR = config("MANUAL_DATA_DIR")
 OUTPUT_DIR = config("OUTPUT_DIR")
 OS_TYPE = config("OS_TYPE")
 USER = config("USER")
+
+# chartbook.toml declares where this lands, so dodo.py does not spell the path a second time.
+SIGNING_MONTHLY = data.path("signing_divergence_monthly")
 
 ## Helpers for handling Jupyter Notebook tasks
 environ["PYDEVD_DISABLE_FILE_VALIDATION"] = "1"
@@ -134,6 +140,18 @@ def task_pull():
         "actions": ["python ./src/pull_taq_retail.py"],
         "targets": [DATA_DIR / "taq_retail" / "_complete"],
         "file_dep": [*PULL_DEP, "./src/pull_taq_retail.py", "./src/retail_classification.py"],
+        "clean": [],
+        "verbosity": 2,
+    }
+    yield {
+        "uptodate": PULL_UPTODATE,
+        "name": "signing",
+        "doc": "Extension: TRF trades signed by both the BJZZ and midpoint rules, 3 days a month",
+        "actions": ["python ./src/signing_divergence.py pull"],
+        "targets": [DATA_DIR / "taq_signing" / "_complete"],
+        # No file_dep: this pull costs 72 minutes of WRDS time, so editing the module
+        # that reads it must not make doit offer to fetch it again. A widened sample
+        # window still does, through PULL_UPTODATE.
         "clean": [],
         "verbosity": 2,
     }
@@ -359,6 +377,22 @@ def task_oib_earnings():
 ##########################################################
 
 
+def task_signing_divergence():
+    """Extension: monthly disagreement between the BJZZ sub-penny rule and NBBO midpoint signing"""
+    return {
+        "actions": ["python ./src/signing_divergence.py exhibits"],
+        "targets": [SIGNING_MONTHLY,
+                    OUTPUT_DIR / "signing_divergence_monthly.csv",
+                    OUTPUT_DIR / "signing_divergence.png"],
+        "file_dep": ["./src/signing_divergence.py", "./src/retail_classification.py",
+                     "./src/build_retail_panel.py", "./src/build_taq_cusip_link.py",
+                     "./src/retail_share_exhibits.py", "./src/settings.py",
+                     DATA_DIR / "taq_signing" / "_complete", DATA_DIR / "retail_panel" / "_complete",
+                     DATA_DIR / "taq_cusip_link.parquet"],
+        "clean": True,
+    }
+
+
 def task_pull_template_crsp_monthly():
     """Template example: CRSP monthly + index pull (not used by the pipeline)"""
     return {
@@ -411,6 +445,11 @@ notebook_tasks = {
         "file_dep": [],
         "targets": [],
     },
+    "02_signing_divergence.ipynb.py": {
+        "path": "./src/02_signing_divergence.ipynb.py",
+        "file_dep": ["./src/signing_divergence.py", SIGNING_MONTHLY],
+        "targets": [],
+    },
 }
 
 
@@ -460,6 +499,10 @@ def task_compile_latex_docs():
         "./reports/my_common_header.sty",
         "./reports/report_simple_example.tex",
         "./reports/slides_simple_example.tex",
+        # The extension's section of the report, and the bibliography it cites.
+        "./reports/signing_divergence.tex",
+        "./reports/bibliography.bib",
+        OUTPUT_DIR / "signing_divergence.png",
         # Generated inputs. The reports typeset a placeholder for a missing one
         # instead of failing, so list them here to have doit build them first.
         OUTPUT_DIR / "example_plot.png",
@@ -471,6 +514,7 @@ def task_compile_latex_docs():
         "./reports/slides_example.pdf",
         "./reports/report_simple_example.pdf",
         "./reports/slides_simple_example.pdf",
+        "./reports/signing_divergence.pdf",
     ]
 
     return {
@@ -485,6 +529,9 @@ def task_compile_latex_docs():
             "latexmk -xelatex -halt-on-error -c -cd ./reports/report_simple_example.tex",  # Clean
             "latexmk -xelatex -halt-on-error -cd ./reports/slides_simple_example.tex",  # Compile
             "latexmk -xelatex -halt-on-error -c -cd ./reports/slides_simple_example.tex",  # Clean
+            # The extension's section
+            "latexmk -xelatex -halt-on-error -cd ./reports/signing_divergence.tex",  # Compile
+            "latexmk -xelatex -halt-on-error -c -cd ./reports/signing_divergence.tex",  # Clean
         ],
         "targets": targets,
         "file_dep": file_dep,

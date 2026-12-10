@@ -139,8 +139,11 @@ def monthly_series(panel: pl.DataFrame) -> pl.DataFrame:
     return out.sort("month")
 
 
-def _events(ax, lo, hi, label=True):
-    """Shade / mark the institutional events that matter for the update."""
+def _events(ax, lo, hi, label=True, skip=()):
+    """Shade / mark the institutional events that matter for the update.
+
+    `skip` drops event lines by name, for a chart where one of them is noise.
+    """
     events = [
         ("2013-12-09", "Odd lots on tape"),
         ("2019-10-01", "Zero commissions"),
@@ -153,6 +156,8 @@ def _events(ax, lo, hi, label=True):
             ax.text(tspp[0] + (tspp[1] - tspp[0]) / 2, 0.02, "Tick size pilot", transform=ax.get_xaxis_transform(),
                     ha="center", va="bottom", fontsize=8, color=INK2)
     for d, name in events:
+        if name in skip:
+            continue
         d = pd.Timestamp(d)
         if lo <= d <= hi:
             ax.axvline(d, color=INK2, lw=0.8, ls=(0, (3, 3)), zorder=1)

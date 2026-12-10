@@ -46,6 +46,31 @@ DATA_DIR = Path(config("DATA_DIR"))
 BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"
 INK, INK2, GRID, BAND = "#191919", "#666666", "#e7e7e7", "#efefef"
 
+_LATEX_SPECIALS = {"&": r"\&", "%": r"\%", "$": r"\$", "#": r"\#", "_": r"\_", "{": r"\{", "}": r"\}",
+                   "~": r"\textasciitilde{}", "^": r"\textasciicircum{}"}
+
+
+def latex_text(text: str) -> str:
+    """Escape LaTeX's special characters in plain text, such as a caption."""
+    return "".join(_LATEX_SPECIALS.get(c, c) for c in text)
+
+
+def write_latex_table(df: pd.DataFrame, path: Path, caption: str, label: str, float_format: str = "%.3f", **kw):
+    """Write ``df`` as a LaTeX table that compiles.
+
+    pandas leaves cells, headers and captions as they are by default, so a
+    column called ``stock_days`` or a caption with a percent sign stops LaTeX.
+    Cells and headers are escaped by pandas (``escape=True``), which does not
+    touch the caption or the names of the index and column levels (the
+    ``size_decile`` printed above the row labels), so those are escaped here.
+    """
+    df = df.copy()
+    df.index.names = [latex_text(n) if isinstance(n, str) else n for n in df.index.names]
+    df.columns.names = [latex_text(n) if isinstance(n, str) else n for n in df.columns.names]
+    df.to_latex(path, float_format=float_format, na_rep="", caption=latex_text(caption), label=label,
+                escape=True, **kw)
+
+
 SIZE_GROUPS = {"Small (deciles 1-3)": [1, 2, 3], "Mid (4-7)": [4, 5, 6, 7], "Large (8-10)": [8, 9, 10]}
 
 SUMMARY_VARS = {
@@ -255,16 +280,14 @@ def main():
 
     stats = summary_stats(panel)
     stats.to_csv(OUTPUT_DIR / "retail_summary_stats.csv")
-    stats.to_latex(OUTPUT_DIR / "retail_summary_stats.tex", float_format="%.3f", na_rep="",
-                   caption=f"Stock-day summary statistics, 2010-2015 ({stats.attrs['n_obs']:,} stock-days "
-                           "with an identified retail trade)",
-                   label="tab:retail_summary")
+    write_latex_table(stats, OUTPUT_DIR / "retail_summary_stats.tex",
+                      f"Stock-day summary statistics, 2010-2015 ({stats.attrs['n_obs']:,} stock-days "
+                      "with an identified retail trade)", "tab:retail_summary")
 
     dec = by_decile(panel)
     dec.to_csv(OUTPUT_DIR / "retail_share_by_decile.csv")
-    dec.to_latex(OUTPUT_DIR / "retail_share_by_decile.tex", float_format="%.3f", na_rep="",
-                 caption="Retail volume share and order imbalance by NYSE size decile",
-                 label="tab:retail_by_decile")
+    write_latex_table(dec, OUTPUT_DIR / "retail_share_by_decile.tex",
+                      "Retail volume share and order imbalance by NYSE size decile", "tab:retail_by_decile")
 
     m = monthly_series(panel)
     m.write_parquet(OUTPUT_DIR / "retail_share_monthly.parquet")

@@ -1,3 +1,10 @@
+"""Unit tests for oib_earnings.py (Task 4) on hand-built announcements.
+
+They check the event-day convention (after-close and weekend announcements move
+to the next trading day), the I/B/E/S-CRSP link filter, the choice of the latest
+consensus forecast for the surprise, that a CAR needs every day in its window,
+and that the quarterly Fama-MacBeth OLS and logit recover known slopes.
+"""
 from datetime import date
 
 import numpy as np

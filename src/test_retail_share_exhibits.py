@@ -1,3 +1,8 @@
+"""Unit tests for retail_share_exhibits.py (Task 1 summary table).
+
+They check that the summary table reports one N for every row, as BJZZ Table I
+does, and that stock-days without an identified retail trade are left out.
+"""
 import datetime as dt
 
 import polars as pl

@@ -1,3 +1,10 @@
+"""Unit tests for oib_descriptives.py (Task 2) on hand-built panels.
+
+They check that imbalance is null on days with no retail trades, that the
+off-exchange odd-lot total sums the TRF bins only, that size and price terciles
+split each month evenly, and that the persistence regressions lag by trading
+days without bridging gaps in a stock's trading.
+"""
 import math
 
 import numpy as np

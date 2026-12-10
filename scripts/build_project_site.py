@@ -102,7 +102,11 @@ def build(outputs, snapshot=False):
                        cwd=stage, env=env, check=True)
     if not (ROOT / "docs/index.html").is_file():
         raise RuntimeError("ChartBook did not produce docs/index.html")
-    shutil.copy2(ROOT / "retail_flow.pdf", ROOT / "docs/retail_flow.pdf")
+    # The report doit just built, or the reviewed copy in the snapshot when there is none (as on Pages).
+    report = ROOT / "reports" / "retail_flow.pdf"
+    if snapshot or not report.is_file():
+        report = SNAPSHOT / "retail_flow.pdf"
+    shutil.copy2(report, ROOT / "docs/retail_flow.pdf")
     (ROOT / "docs/.nojekyll").touch()
 
 

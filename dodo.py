@@ -22,12 +22,14 @@ from settings import config
 DOIT_CONFIG = {
     "backend": "sqlite3",
     "dep_file": "./.doit-db.sqlite",
-    # The default run rebuilds the core analysis, the project site and the tests.
+    # `doit` with no arguments runs the data pipeline, compiles the report, builds
+    # the project site and runs the tests. The template's example notebook runs by name.
     # oib_predictability is reached through oib_regimes' file_dep, but oib_earnings
     # is a leaf: leaving it out here means a plain `doit` never builds Task 4.
     "default_tasks": ["config", "pull", "cusip_link", "retail_panel", "validate_panel", "retail_share_exhibits",
                       "oib_descriptives", "oib_predictability", "oib_regimes", "oib_earnings",
-                      "signing_divergence", "run_pytest"],
+                      "signing_divergence", "weekly_imbalance", "tick_size_pilot", "report_numbers",
+                      "compile_latex_docs:retail_flow", "run_pytest"],
 }
 
 
@@ -371,6 +373,101 @@ def task_oib_earnings():
     }
 
 
+def task_weekly_imbalance():
+    """Does the way the weekly signal is built change which stocks it picks?"""
+    return {
+        "actions": ["python ./src/weekly_imbalance.py"],
+        "targets": [OUTPUT_DIR / f for f in ["weekly_panel_iqr.csv", "weekly_panel_ranks.csv", "weekly_panel.png"]],
+        "file_dep": ["./src/weekly_imbalance.py", "./src/oib_predictability.py", "./src/build_retail_panel.py",
+                     "./src/retail_classification.py", "./src/settings.py",
+                     DATA_DIR / "retail_panel" / "_complete", DATA_DIR / "crsp_daily" / "_complete"],
+        "clean": True,
+    }
+
+
+def task_tick_size_pilot():
+    """Tick Size Pilot: share of off-exchange volume the BJZZ rule signs, by FINRA test group"""
+    # --volume-only: the script's regression step is not part of the pipeline (see
+    # reports/tick_size_pilot.md). The FINRA roster is downloaded from finra.org.
+    return {
+        "actions": ["python ./src/tick_size_pilot.py --volume-only"],
+        "targets": [
+            OUTPUT_DIR / f
+            for f in [
+                "tick_pilot_panel_periods.csv",
+                "tick_pilot_panel_monthly.csv",
+                "tick_pilot_panel_balanced.csv",
+                "tick_pilot_panel_links.csv",
+                "tick_pilot_panel_monthly.png",
+            ]
+        ],
+        "file_dep": ["./src/tick_size_pilot.py", "./src/build_retail_panel.py", "./src/build_taq_cusip_link.py",
+                     "./src/retail_classification.py", "./src/settings.py",
+                     DATA_DIR / "retail_panel" / "_complete", DATA_DIR / "taq_retail" / "_complete",
+                     DATA_DIR / "taq_cusip_link.parquet"],
+        "clean": True,
+    }
+
+
+###############################################################
+## The report: its numbers, then the LaTeX document
+###############################################################
+
+# Tables the report's text quotes numbers from (src/build_report.py, SOURCES).
+REPORT_SOURCES = [
+    "oib_summary_stats.csv", "retail_summary_stats.csv", "retail_share_by_decile.csv", "oib_by_size_price.csv",
+    "oib_persistence.csv", "oib_fm_next_week.csv", "oib_fm_horizons.csv", "oib_long_short.csv",
+    "oib_regimes_fm.csv", "oib_regimes_long_short.csv", "ea_regressions.csv", "ea_car_sorts.csv",
+    "validation_checks.csv", "weekly_panel_ranks.csv", "tick_pilot_panel_periods.csv", "tick_pilot_panel_links.csv",
+    "signing_divergence_monthly.csv",
+]
+REPORT_GENERATED = ["report_numbers.tex", "report_table_deciles.tex", "report_table_regimes.tex",
+                    "report_table_earnings.tex"]
+# Every table and figure the pipeline writes, all of which the report includes.
+REPORT_EXHIBITS = [
+    "retail_summary_stats.tex", "retail_share_by_decile.tex", "retail_share_timeseries.png",
+    "oib_summary_stats.tex", "oib_daily_cross_section.png", "oib_by_size_price.tex", "oib_persistence.tex",
+    "oib_persistence.png", "oib_fm_next_week.tex", "oib_fm_subgroups.tex", "oib_fm_horizons.tex",
+    "oib_fm_horizons.png", "oib_long_short.tex", "oib_long_short_timeseries.png",
+    "oib_regimes_fm.tex", "oib_regimes_statement.tex", "oib_regimes_long_short.tex", "oib_regimes.png",
+    "ea_event_time.png", "ea_car_sorts.tex", "ea_regressions.tex", "ea_fm_eventday.tex",
+    "weekly_panel.png", "tick_pilot_panel_monthly.png", "signing_divergence.png",
+    "validation_checks.tex", "validation_volume_by_year.tex", "validation_volume_by_size.tex",
+    "validation_attrition.tex", "validation_volume_coverage.png", "validation_volume_coverage_caption.tex",
+]
+EXHIBIT_TASKS = ["validate_panel", "retail_share_exhibits", "oib_descriptives", "oib_predictability",
+                 "oib_regimes", "oib_earnings", "weekly_imbalance", "tick_size_pilot", "signing_divergence"]
+
+
+def task_report_numbers():
+    """Compute every number and in-text table the report quotes, from the exhibits in _output"""
+    return {
+        "actions": ["python ./src/build_report.py"],
+        "targets": [OUTPUT_DIR / f for f in REPORT_GENERATED],
+        "file_dep": ["./src/build_report.py", "./src/validate_panel.py", "./src/signing_divergence.py", "./src/settings.py",
+                     *[OUTPUT_DIR / f for f in REPORT_SOURCES]],
+        "task_dep": EXHIBIT_TASKS,
+        "clean": True,
+    }
+
+
+def task_compile_latex_docs():
+    """Compile the report to a PDF with latexmk"""
+    # The report. It reads every number, table and figure from _output, and is in the default run.
+    report = "./reports/retail_flow.tex"
+    yield {
+        "name": "retail_flow",
+        "actions": [
+            f"latexmk -pdf -halt-on-error -interaction=nonstopmode -cd {report}",  # Compile
+            f"latexmk -pdf -c -cd {report}",  # Remove the auxiliary files, keep the PDF
+        ],
+        "targets": ["./reports/retail_flow.pdf"],
+        "file_dep": [report, *[OUTPUT_DIR / f for f in REPORT_GENERATED + REPORT_EXHIBITS]],
+        "task_dep": ["report_numbers"],
+        "clean": True,
+    }
+
+
 ##########################################################
 ## Cookiecutter template examples (replaced in the write-up)
 ##########################################################
@@ -437,61 +534,13 @@ def task_run_notebooks():
         }
 # fmt: on
 
-###############################################################
-## Task below is for LaTeX compilation
-###############################################################
-
-
-def task_compile_latex_docs():
-    """Compile the LaTeX documents to PDFs"""
-    file_dep = [
-        "./reports/report_example.tex",
-        "./reports/my_article_header.sty",
-        "./reports/slides_example.tex",
-        "./reports/my_beamer_header.sty",
-        "./reports/my_common_header.sty",
-        "./reports/report_simple_example.tex",
-        "./reports/slides_simple_example.tex",
-        # The extension's section of the report, and the bibliography it cites.
-        "./reports/signing_divergence.tex",
-        "./reports/bibliography.bib",
-        OUTPUT_DIR / "signing_divergence.png",
-    ]
-    targets = [
-        "./reports/report_example.pdf",
-        "./reports/slides_example.pdf",
-        "./reports/report_simple_example.pdf",
-        "./reports/slides_simple_example.pdf",
-        "./reports/signing_divergence.pdf",
-    ]
-
-    return {
-        "actions": [
-            # My custom LaTeX templates
-            "latexmk -xelatex -halt-on-error -cd ./reports/report_example.tex",  # Compile
-            "latexmk -xelatex -halt-on-error -c -cd ./reports/report_example.tex",  # Clean
-            "latexmk -xelatex -halt-on-error -cd ./reports/slides_example.tex",  # Compile
-            "latexmk -xelatex -halt-on-error -c -cd ./reports/slides_example.tex",  # Clean
-            # Simple templates based on small adjustments to Overleaf templates
-            "latexmk -xelatex -halt-on-error -cd ./reports/report_simple_example.tex",  # Compile
-            "latexmk -xelatex -halt-on-error -c -cd ./reports/report_simple_example.tex",  # Clean
-            "latexmk -xelatex -halt-on-error -cd ./reports/slides_simple_example.tex",  # Compile
-            "latexmk -xelatex -halt-on-error -c -cd ./reports/slides_simple_example.tex",  # Clean
-            # The extension's section
-            "latexmk -xelatex -halt-on-error -cd ./reports/signing_divergence.tex",  # Compile
-            "latexmk -xelatex -halt-on-error -c -cd ./reports/signing_divergence.tex",  # Clean
-        ],
-        "targets": targets,
-        "file_dep": file_dep,
-        "clean": True,
-    }
-
 def task_build_chartbook_site():
     """Build the project catalog and execute the retail-flow tour on fresh results."""
     import subprocess
 
     deps = ["validate_panel", "retail_share_exhibits", "oib_descriptives",
-            "oib_predictability", "oib_regimes", "oib_earnings"]
+            "oib_predictability", "oib_regimes", "oib_earnings",
+            "compile_latex_docs:retail_flow"]  # the site links the report
     # Additional research notebooks may have their own upstream data producers.
     deps.extend(f"run_notebooks:{name}" for name in notebook_tasks if not name.startswith("01_example"))
     return {

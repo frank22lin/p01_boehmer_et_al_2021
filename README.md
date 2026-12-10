@@ -66,6 +66,7 @@ plugged in with the lid open: closing the lid still sleeps it.
 |---|---|---|---|
 | `pull:crsp_daily` | `pull_crsp_daily.py` | ~10 min | `crsp_daily/YYYY.parquet` (~470 MB; starts 7 months before `START_DATE` for lagged controls) |
 | `pull:taq_retail` | `pull_taq_retail.py` | **~3 h for 2010-2015; ~10-12 h for 2010-2025** (4 workers) | `taq_retail/YYYY/YYYYMMDD.parquet` (~1 MB per day, ~4 GB) |
+| `pull:signing` (extension) | `signing_divergence.py pull` | **~1.5 h for 2010-2025** (6 workers) | `taq_signing/YYYY/YYYYMMDD.parquet` (~400 KB per day, ~230 MB; 3 days a month) |
 | `pull:taq_master` | `pull_taq_master.py` | ~40 min | `taq_master/`, `crsp_secinfo`, `taqmclink_2014/2024`, `taq_tick_pilot` |
 | `pull:fama_french`, `pull:compustat`, `pull:ibes` | `pull_*.py` | ~5 min total | factor, announcement, book-equity, link files |
 | `cusip_link` | `build_taq_cusip_link.py` | ~1 min | `taq_cusip_link.parquet`, `_output/cusip_link_validation.csv` |
@@ -76,6 +77,7 @@ plugged in with the lid open: closing the lid still sleeps it.
 | `oib_predictability` | `oib_predictability.py` | ~2 min, ~11 GB peak memory | `_output/oib_fm_next_week.tex`, `oib_fm_subgroups.tex`, `oib_fm_horizons.{tex,png}`, `oib_long_short.tex`, `oib_long_short_timeseries.png`, daily series `oib_fm_daily_coefs.parquet`, `oib_long_short_daily.parquet` |
 | `oib_regimes` | `oib_regimes.py` | a few seconds | `_output/oib_regimes_fm.{csv,tex}`, `oib_regimes_horizons.csv`, `oib_regimes_long_short.{csv,tex}`, `oib_regimes.png`, `oib_regimes_statement.tex` |
 | `oib_earnings` | `oib_earnings.py` | ~1 min, ~11 GB peak memory | `_output/ea_sample.csv`, `ea_event_time.{csv,png}`, `ea_car_sorts.tex`, `ea_regressions.tex`, `ea_fm_eventday.tex` |
+| `signing_divergence` (extension) | `signing_divergence.py exhibits` | <1 min | `_output/signing_divergence_monthly.{csv,parquet}`, `signing_divergence.png` |
 
 You do not need the full TAQ pull to work on the paper sample. Pull 2010-2015
 of TAQ (`scripts/pull_taq_resumable.sh --start 2010-01-01 --end 2015-12-31`).
@@ -449,6 +451,84 @@ CRSP volume to compare against, has not been examined.
 These checks compare the panel with CRSP and with its own identities. For how
 the panel's numbers compare with the paper's, and the four known divergences,
 see Section 3.
+
+### 6. Extension: when did the BJZZ signing rule break?
+
+BJZZ validate the sub-penny rule against proprietary NASDAQ TRF data for
+October 2010 and report that it signs 98% of trades correctly (Section I.D).
+Barber, Huang, Jorion, Odean and Schwarz later put the same rule at about 72%,
+against about 95% for signing on the NBBO midpoint. Both are single points in
+time, a decade apart, and neither says when the rule decayed.
+
+`signing_divergence.py` fills in the middle from public TAQ. Every TRF trade on
+a sampled day is signed twice, by the sub-penny rule and by the NBBO midpoint,
+and the series is the monthly share of trades the two sign **oppositely**,
+among the trades both of them sign. Round-penny prints (about 82% of the tape),
+prints exactly on the midpoint (about 21%) and prints with no usable quote
+(under 0.05%) are outside that denominator.
+
+**Source.** `taqm_YYYY.wct_YYYYMMDD` is WRDS Consolidated Trades with the
+prevailing NBBO already matched (`nbb`, `nbo`, `qtime`), so there is no as-of
+join to write and no quote data to move. Both rules are applied and counted on
+the server; only a per-stock-day contingency table is downloaded. `wct` is a
+near-complete copy of `ctm`, 26,708,215 rows against 26,708,781 on 2015-01-02.
+
+**Sample.** The 2nd, 3rd and 4th Tuesday of each month, sliding to the nearest
+trading day when a Tuesday is a holiday: 576 days over 2010-2025, three per
+month with no gaps. Tuesdays extend the "second Tuesday of each month"
+convention Section 3 already uses, and avoid holiday-adjacent Mondays and
+Fridays and triple-witching Fridays. The cross-section is complete on each
+sampled day, so no stocks are sampled; the panel's screens then apply, as for
+every other exhibit.
+
+**Reading the number.** This is a *disagreement* rate, not an accuracy rate.
+Neither rule is ground truth in TAQ, and when they differ the series cannot say
+which is wrong. The two papers do bracket it, though. Signs are binary, so two
+rules differ exactly when one of them is wrong, and treating the errors as
+independent gives `P(differ) = a(1-b) + (1-a)b` for error rates `a` and `b`.
+BJZZ's 98% against midpoint signing's 95% therefore implies about **7%**
+disagreement, not 2%: the midpoint rule's own 5% error rate contributes. Barber
+et al.'s 72% implies about **30%**. Both levels are drawn on the figure.
+Correlated errors -- both rules misreading the same hard trades -- would put
+the true implied levels below the drawn ones.
+
+**What it shows.** The disagreement rate runs from **8.1%** in late 2010 to
+**33.4%** in 2025, over 1.14 billion signed trades. It sits near the level BJZZ
+imply at the start and passes the level Barber et al. imply around 2019, so the
+two papers' point estimates are consistent with one continuous drift rather
+than a sudden break. Annual means:
+
+| | 2010 | 2012 | 2014 | 2016 | 2018 | 2020 | 2022 | 2024 | 2025 |
+|---|---|---|---|---|---|---|---|---|---|
+| All prints | 8.1% | 11.6% | 14.0% | 16.0% | 25.1% | 24.7% | 22.9% | 28.7% | 33.4% |
+| Excluding `W`/`B` | 7.3% | 10.9% | 11.5% | 12.8% | 23.8% | 24.2% | 21.9% | 28.3% | 32.9% |
+| Equal-weighted | 13.7% | 15.0% | 17.2% | 21.2% | 31.1% | 30.5% | 28.2% | 32.6% | 37.0% |
+
+Three things stand out. The **equal-weighted rate is always the higher one**, by
+5 points or more, so the rule fails worst in the stocks that trade least. The
+rise is **not monotonic**: it peaks in 2019, falls through the retail boom of
+2020-2021, and resumes afterwards. And the share of TRF prints landing exactly
+on the midpoint doubles over the sample, from 18% to 36%, which is the
+mechanism -- a trade at the midpoint carries no sub-penny signal for BJZZ to
+read, and the rule's remaining signal comes from a shrinking slice of the tape.
+
+**The average-price line.** The figure repeats the series with `W` and `B`
+prints removed. Those prints are priced off several executions, so their
+sub-penny fraction is an arithmetic artefact rather than price improvement, and
+Section 3 leaves open how much of this replication's residual they explain. The
+gap between the two lines is a direct read on their contribution to the
+disagreement.
+
+**Caveats.** Three days a month is a sample: month-to-month movement is partly
+noise and the trend is the result, with `n_trades_signed` recording the
+precision. `wct` carries no `tr_corr` column, so the corrected-trade screen
+`trade_filter_sql()` applies cannot be repeated here, though the row count
+above indicates `wct` is already filtered that way. BJZZ validated on NASDAQ TRF
+data alone while this covers every TRF print, which is one reason the observed
+series starts above the implied level.
+
+The write-up is the chartbook page `02_signing_divergence`, built by
+`doit run_notebooks` and `doit build_chartbook_site`.
 
 ## Project template
 

@@ -569,10 +569,9 @@ it to `reports/retail_flow.pdf`. Nothing in it is typed by hand:
   `_output/report_numbers.tex`. The three tables in the text come from the same
   script.
 - The appendix reads every table and figure the pipeline writes straight from
-  `_output/`, each with a line on what it shows. The one exception is the
-  extension's figure (Section 6), which is still in a document of its own,
-  `reports/signing_divergence.tex`. That one is not in the default run:
-  `doit compile_latex_docs:signing_divergence` compiles it.
+  `_output/`, each with a line on what it shows. That includes the extension
+  (Section 6), which has its own section in the text and its figure in the
+  appendix, so the report is the project's single LaTeX document.
 - `test_build_report.py` fails if the report uses a number the script does not
   define, or if a table or figure in `_output/` is missing from the report.
 

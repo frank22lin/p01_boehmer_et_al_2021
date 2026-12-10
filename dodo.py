@@ -419,6 +419,7 @@ REPORT_SOURCES = [
     "oib_persistence.csv", "oib_fm_next_week.csv", "oib_fm_horizons.csv", "oib_long_short.csv",
     "oib_regimes_fm.csv", "oib_regimes_long_short.csv", "ea_regressions.csv", "ea_car_sorts.csv",
     "validation_checks.csv", "weekly_panel_ranks.csv", "tick_pilot_panel_periods.csv", "tick_pilot_panel_links.csv",
+    "signing_divergence_monthly.csv",
 ]
 REPORT_GENERATED = ["report_numbers.tex", "report_table_deciles.tex", "report_table_regimes.tex",
                     "report_table_earnings.tex"]
@@ -430,12 +431,12 @@ REPORT_EXHIBITS = [
     "oib_fm_horizons.png", "oib_long_short.tex", "oib_long_short_timeseries.png",
     "oib_regimes_fm.tex", "oib_regimes_statement.tex", "oib_regimes_long_short.tex", "oib_regimes.png",
     "ea_event_time.png", "ea_car_sorts.tex", "ea_regressions.tex", "ea_fm_eventday.tex",
-    "weekly_panel.png", "tick_pilot_panel_monthly.png",
+    "weekly_panel.png", "tick_pilot_panel_monthly.png", "signing_divergence.png",
     "validation_checks.tex", "validation_volume_by_year.tex", "validation_volume_by_size.tex",
     "validation_attrition.tex", "validation_volume_coverage.png", "validation_volume_coverage_caption.tex",
 ]
 EXHIBIT_TASKS = ["validate_panel", "retail_share_exhibits", "oib_descriptives", "oib_predictability",
-                 "oib_regimes", "oib_earnings", "weekly_imbalance", "tick_size_pilot"]
+                 "oib_regimes", "oib_earnings", "weekly_imbalance", "tick_size_pilot", "signing_divergence"]
 
 
 def task_report_numbers():
@@ -443,14 +444,15 @@ def task_report_numbers():
     return {
         "actions": ["python ./src/build_report.py"],
         "targets": [OUTPUT_DIR / f for f in REPORT_GENERATED],
-        "file_dep": ["./src/build_report.py", "./src/settings.py", *[OUTPUT_DIR / f for f in REPORT_SOURCES]],
+        "file_dep": ["./src/build_report.py", "./src/validate_panel.py", "./src/signing_divergence.py", "./src/settings.py",
+                     *[OUTPUT_DIR / f for f in REPORT_SOURCES]],
         "task_dep": EXHIBIT_TASKS,
         "clean": True,
     }
 
 
 def task_compile_latex_docs():
-    """Compile the LaTeX documents to PDFs with latexmk"""
+    """Compile the report to a PDF with latexmk"""
     # The report. It reads every number, table and figure from _output, and is in the default run.
     report = "./reports/retail_flow.tex"
     yield {
@@ -462,19 +464,6 @@ def task_compile_latex_docs():
         "targets": ["./reports/retail_flow.pdf"],
         "file_dep": [report, *[OUTPUT_DIR / f for f in REPORT_GENERATED + REPORT_EXHIBITS]],
         "task_dep": ["report_numbers"],
-        "clean": True,
-    }
-    # The extension's section, still a document of its own, and the bibliography it cites.
-    # Run by name, as before: `doit compile_latex_docs:signing_divergence`.
-    yield {
-        "name": "signing_divergence",
-        "actions": [
-            "latexmk -xelatex -halt-on-error -cd ./reports/signing_divergence.tex",  # Compile
-            "latexmk -xelatex -halt-on-error -c -cd ./reports/signing_divergence.tex",  # Clean
-        ],
-        "targets": ["./reports/signing_divergence.pdf"],
-        "file_dep": ["./reports/signing_divergence.tex", "./reports/bibliography.bib",
-                     OUTPUT_DIR / "signing_divergence.png"],
         "clean": True,
     }
 

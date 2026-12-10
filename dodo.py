@@ -23,7 +23,7 @@ DOIT_CONFIG = {
     # `doit` with no arguments runs the data pipeline and tests only; the
     # template's example notebook, LaTeX and chartbook tasks run by name.
     "default_tasks": ["config", "pull", "cusip_link", "retail_panel", "validate_panel", "retail_share_exhibits",
-                      "oib_descriptives", "run_pytest"],
+                      "oib_descriptives", "oib_regimes", "run_pytest"],
 }
 
 
@@ -301,6 +301,29 @@ def task_oib_predictability():
                      "./src/settings.py", DATA_DIR / "retail_panel" / "_complete",
                      DATA_DIR / "crsp_daily" / "_complete", DATA_DIR / "comp_funda.parquet",
                      DATA_DIR / "ccm_link.parquet", DATA_DIR / "ff_factors_daily.parquet"],
+        "clean": True,
+    }
+
+
+def task_oib_regimes():
+    """Task 5: predictability by regime (paper sample, zero commissions, retail boom, after)"""
+    # Reads the daily series that oib_predictability saves, so doit runs that task first.
+    return {
+        "actions": ["python ./src/oib_regimes.py"],
+        "targets": [
+            OUTPUT_DIR / f
+            for f in [
+                "oib_regimes_fm.tex",
+                "oib_regimes_horizons.csv",
+                "oib_regimes_long_short.tex",
+                "oib_regimes.png",
+                "oib_regimes_statement.tex",
+            ]
+        ],
+        "file_dep": ["./src/oib_regimes.py", "./src/oib_predictability.py", "./src/oib_descriptives.py",
+                     "./src/retail_share_exhibits.py", "./src/settings.py",
+                     OUTPUT_DIR / "oib_fm_daily_coefs.parquet", OUTPUT_DIR / "oib_long_short_daily.parquet",
+                     DATA_DIR / "crsp_daily" / "_complete", DATA_DIR / "ff_factors_daily.parquet"],
         "clean": True,
     }
 

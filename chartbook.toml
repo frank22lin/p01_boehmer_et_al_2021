@@ -18,9 +18,28 @@ description = "Example notebook for demonstrating how to construct a Chartbook n
 path = "_output/01_example_notebook_interactive.ipynb"
 
 
+[notebooks.02_signing_divergence]
+name = "When did the BJZZ signing rule break?"
+description = "Extension: the monthly share of TRF trades the BJZZ sub-penny rule and NBBO midpoint signing classify oppositely, October 2010 to October 2025."
+path = "_output/02_signing_divergence.ipynb"
+
+
 
 
 [dataframes]
+
+[dataframes.signing_divergence_monthly]
+name = "Monthly signing divergence"
+description = "Monthly disagreement between the BJZZ sub-penny rule and NBBO midpoint signing, with the shares of the tape each rule leaves unsigned"
+sources = ["WRDS TAQ (taqm_YYYY.wct_YYYYMMDD)", "CRSP"]
+providers = ["NYSE TAQ, via WRDS", "CRSP, via WRDS"]
+provider_links = ["https://www.nyse.com/market-data/historical/daily-taq", "https://www.crsp.org/products/documentation"]
+tags = ["Retail", "TAQ", "Order flow", "Trade signing"]
+date_col = "month"
+pull_method = "Server-side SQL via Python (src/signing_divergence.py)"
+path = "./_output/signing_divergence_monthly.parquet"
+docs_path = "./docs_src/dataframes/signing_divergence_monthly.md"
+keep = true
 
 
 [charts]

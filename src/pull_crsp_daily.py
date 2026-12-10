@@ -12,7 +12,9 @@ trading (conditionaltype 'RW'/'NW', tradingstatusflg 'A'). See the Tidy Finance
 CRSP v2 guide: https://www.tidy-finance.org/blog/crsp-v2-update/
 
 The $1 minimum-price screen at the previous month-end is applied later, in
-``build_retail_panel.py``, so this pull starts one month before START_DATE.
+``build_retail_panel.py``, and the Fama-MacBeth controls in
+``oib_predictability.py`` need the return over months m-7..m-2, so this pull
+starts LEAD_IN_MONTHS = 7 months before START_DATE.
 
 Output: DATA_DIR/crsp_daily/YYYY.parquet (one file per year, resumable).
 """
@@ -40,6 +42,7 @@ START_DATE = as_date(config("START_DATE"))  # .env may give a string
 END_DATE = as_date(config("END_DATE"))  # .env may give a string
 
 CRSP_DIR = DATA_DIR / "crsp_daily"
+LEAD_IN_MONTHS = 7  # ret(m-7, m-2) control for the first sample month
 
 COMMON_STOCK_FILTER = """
     securitytype = 'EQTY'
@@ -80,11 +83,12 @@ def pull_crsp_daily_year(year: int, start: str, end: str, db: wrds.Connection) -
 
 
 def pull_crsp_daily(start=START_DATE, end=END_DATE, out_dir=CRSP_DIR, overwrite=False):
-    """Pull CRSP daily, one year per file. Starts one month early for lagged screens."""
+    """Pull CRSP daily, one year per file. Starts LEAD_IN_MONTHS early for lagged screens and controls."""
     start = start if isinstance(start, datetime) else datetime.strptime(str(start), "%Y-%m-%d")
     end = end if isinstance(end, datetime) else datetime.strptime(str(end), "%Y-%m-%d")
-    # one month of lead-in for the previous month-end price screen
-    lead_in = datetime(start.year - (start.month == 1), (start.month - 2) % 12 + 1, 1)
+    # lead-in for the previous month-end price screen and the ret(m-7, m-2) control
+    m = start.year * 12 + start.month - 1 - LEAD_IN_MONTHS
+    lead_in = datetime(m // 12, m % 12 + 1, 1)
     s, e = lead_in.strftime("%Y-%m-%d"), end.strftime("%Y-%m-%d")
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)

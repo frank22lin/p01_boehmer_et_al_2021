@@ -26,6 +26,11 @@ Definitions
 * Sample: panel stock-days with at least one identified retail trade, so
   that mroibvol is defined (Table I uses one N for every row). The odd-lot
   panel uses stock-days from 2014 with at least one odd-lot retail trade.
+* Odd-lot totals: BJZZ's ``oddvol`` and ``oddtrd`` count off-exchange odd lots
+  only, not every venue, so they are summed over the TRF Z bins
+  (``offex_odd_vol``, ``offex_odd_trd``) rather than read from the panel's
+  all-venue ``odd_vol`` and ``odd_trd``. The all-venue totals are 8x and 7x
+  larger, while every other row of the odd-lot panel is a TRF measure already.
 * Size and price terciles: cross-sectional terciles of all panel stocks each
   month, on market cap and price at the previous month-end.
 * Persistence (Figure A2): for each firm, the correlation of x(t) with y(t-N),
@@ -47,6 +52,7 @@ import pandas as pd
 import polars as pl
 
 from build_retail_panel import scan_retail_panel
+from retail_classification import BIN_NAMES
 from retail_share_exhibits import AQUA, BLUE, GRID, INK, INK2, ORANGE, _events
 from settings import config
 from wrds_utils import as_date
@@ -71,8 +77,8 @@ BJZZ_TABLE_I = {
     "mrstrd": (4_628_957, 108, 355, 24, 6, 81),
     "mroibvol": (4_628_957, -0.038, 0.464, -0.027, -0.301, 0.217),
     "mroibtrd": (4_628_957, -0.032, 0.437, -0.010, -0.276, 0.205),
-    "odd_vol": (1_446_749, 6_561, 20_141, 1_811, 629, 5_250),
-    "odd_trd": (1_446_749, 222, 669, 64, 21, 186),
+    "offex_odd_vol": (1_446_749, 6_561, 20_141, 1_811, 629, 5_250),
+    "offex_odd_trd": (1_446_749, 222, 669, 64, 21, 186),
     "odd_mrbvol": (1_446_749, 1_108, 5_054, 211, 58, 690),
     "odd_mrsvol": (1_446_749, 968, 3_488, 210, 62, 663),
     "odd_mrbtrd": (1_446_749, 37, 171, 7, 2, 23),
@@ -82,16 +88,22 @@ BJZZ_TABLE_I = {
 }
 PANEL_VARS = {
     "Round lots and odd lots": ["vol", "trd", "mrbvol", "mrsvol", "mrbtrd", "mrstrd", "mroibvol", "mroibtrd"],
-    "Odd lots only": ["odd_vol", "odd_trd", "odd_mrbvol", "odd_mrsvol", "odd_mrbtrd", "odd_mrstrd",
+    "Odd lots only": ["offex_odd_vol", "offex_odd_trd", "odd_mrbvol", "odd_mrsvol", "odd_mrbtrd", "odd_mrstrd",
                       "odd_mroibvol", "odd_mroibtrd"],
 }
+ODD_BIN_COLUMNS = [f"{b}_odd_{m}" for b in BIN_NAMES for m in ("vol", "trd")]
 COLUMNS = ["permno", "date", "paper_sample", "ret", "lag_me_cap", "lag_me_prc", "retail_share",
-           *PANEL_VARS["Round lots and odd lots"], *PANEL_VARS["Odd lots only"][:6]]
+           *PANEL_VARS["Round lots and odd lots"], *PANEL_VARS["Odd lots only"][2:6], *ODD_BIN_COLUMNS]
 
 
 def _imbalance(b: str, s: str) -> pl.Expr:
     tot = pl.col(b) + pl.col(s)
     return pl.when(tot > 0).then((pl.col(b) - pl.col(s)) / tot)
+
+
+def _offex_odd(measure: str) -> pl.Expr:
+    """Off-exchange odd-lot total: the TRF Z bins summed, as in BJZZ's ``oddvol`` and ``oddtrd``."""
+    return pl.sum_horizontal([pl.col(f"{b}_odd_{measure}") for b in BIN_NAMES])
 
 
 def _tercile(col: str) -> pl.Expr:
@@ -113,11 +125,14 @@ def prepare(lf: pl.LazyFrame) -> pl.DataFrame:
     return (
         lf.select(COLUMNS)
         .with_columns(
+            offex_odd_vol=_offex_odd("vol"),
+            offex_odd_trd=_offex_odd("trd"),
             odd_mroibvol=_imbalance("odd_mrbvol", "odd_mrsvol"),
             odd_mroibtrd=_imbalance("odd_mrbtrd", "odd_mrstrd"),
             month=pl.col("date").dt.truncate("1mo"),
             period=period_label(pl.col("paper_sample")),
         )
+        .drop(ODD_BIN_COLUMNS)
         .with_columns(size_tercile=_tercile("lag_me_cap"), price_tercile=_tercile("lag_me_prc"))
         .join(days, on="date")
         .with_columns(pl.col("day").cast(pl.Int64))

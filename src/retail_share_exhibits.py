@@ -3,7 +3,14 @@
 Outputs (OUTPUT_DIR)
 --------------------
 * retail_summary_stats.{tex,csv}   Table I-style pooled stock-day statistics,
-                                   paper sample (2010-2015)
+                                   paper sample (2010-2015). Every row is
+                                   computed on the one sample BJZZ Table I
+                                   reports a single N for: stock-days with at
+                                   least one identified retail trade. Taking
+                                   each row's own non-null rows instead would
+                                   put ``vol`` over the whole panel and the
+                                   imbalances over a tenth fewer stock-days,
+                                   so the rows would not describe one sample.
 * retail_share_by_decile.{tex,csv} Retail share and order imbalance by NYSE size
                                    decile, paper sample vs. update period
 * retail_share_monthly.{csv,parquet} Monthly series behind the figure (table view)
@@ -53,27 +60,28 @@ SUMMARY_VARS = {
     "retail_share": "Retail volume share",
 }
 
-# BJZZ Table I, for side-by-side comparison (means and std. devs.)
+# BJZZ Table I, for side-by-side comparison (means and std. devs.), as printed.
+# Table I reports a standard deviation for every row, so none is left out here.
 BJZZ_TABLE_I = {
-    "vol": (1_230_000, 6_850_000),
-    "trd": (5_917, None),
-    "mrbvol": (42_481, None),
-    "mrsvol": (42_430, None),
-    "mrbtrd": (110, None),
-    "mrstrd": (108, None),
+    "vol": (1_229_004, 6_849_849),
+    "trd": (5_917, 13_909),
+    "mrbvol": (42_481, 280_474),
+    "mrsvol": (42_430, 264_704),
+    "mrbtrd": (110, 410),
+    "mrstrd": (108, 355),
     "mroibvol": (-0.038, 0.464),
     "mroibtrd": (-0.032, 0.437),
 }
 
 
 def summary_stats(panel: pl.DataFrame) -> pd.DataFrame:
-    p = panel.filter(pl.col("paper_sample"))
+    p = panel.filter(pl.col("paper_sample") & pl.col("mroibvol").is_not_null())
     rows = []
     for col, label in SUMMARY_VARS.items():
         s = p[col].drop_nulls()
         paper_mean, paper_sd = BJZZ_TABLE_I.get(col, (None, None))
         rows.append({
-            "Variable": label,
+            "Variable": label, "N": s.len(),
             "Mean": s.mean(), "Std": s.std(),
             "P25": s.quantile(0.25), "Median": s.median(), "P75": s.quantile(0.75),
             "BJZZ mean": paper_mean, "BJZZ std": paper_sd,
@@ -243,7 +251,8 @@ def main():
     stats = summary_stats(panel)
     stats.to_csv(OUTPUT_DIR / "retail_summary_stats.csv")
     stats.to_latex(OUTPUT_DIR / "retail_summary_stats.tex", float_format="%.3f", na_rep="",
-                   caption=f"Stock-day summary statistics, 2010-2015 ({stats.attrs['n_obs']:,} stock-days)",
+                   caption=f"Stock-day summary statistics, 2010-2015 ({stats.attrs['n_obs']:,} stock-days "
+                           "with an identified retail trade)",
                    label="tab:retail_summary")
 
     dec = by_decile(panel)

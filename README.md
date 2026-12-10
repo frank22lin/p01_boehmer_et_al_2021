@@ -114,7 +114,162 @@ about 7 at once. The TAQ pull uses 4 connections (`TAQ_N_WORKERS` in
 `settings.py`, or `--workers`). Don't run two TAQ pulls on one account at the
 same time.
 
-### 3. How the data are built
+### 3. Why our numbers diverge from Boehmer et al.
+
+The pipeline implements the method the paper states, and the scale-free
+statistics land close: order imbalance means and standard deviations match to
+the third decimal, and every t-statistic, R2 and portfolio return is the right
+size. The levels do not all match. Four divergences are known, and this section
+is the full list, with the size of each and whether it is settled. They are
+divergences from the *paper*; the checks against CRSP and against the panel's
+own identities are separate, in Section 5.
+
+| Divergence | Size | Status |
+|---|---|---|
+| Wider cross-section than the paper's | +9.7% stock-days | by design, understood |
+| Average-price prints counted as retail | +4% retail volume | measured, kept by design |
+| The paper never defines its regressor scaling | raw coefficients ~4x | not reconcilable |
+| The paper also states the rule on a 0.01-cent grid | unknown | open, unmeasured |
+
+**The sample is wider than the paper's.** Both summary tables use the one
+sample Table I reports a single N for, stock-days with an identified retail
+trade: 5.08M of the panel's 5.41M, against the paper's 4.63M ("over 4.6
+million"; ~3,590 vs. ~3,000 stocks per day), partly because the CUSIP link
+recovers stocks the WRDS link misses.
+
+Trimming to the paper's breadth does not close the level gaps, it widens them,
+because the stocks dropped are the small ones. Keeping the largest 3,000 stocks
+a day takes mean retail volume from 88.4k shares to 96.7k against the paper's
+84.9k, and mean total volume from 1.22M to 1.36M against 1.23M. What is stable
+either way is the ratio: retail is 7.24% of volume across the whole panel and
+7.12% among the largest 3,000, against the paper's 6.909%. So the levels are
+not comparable across a different cross-section and the retail share is.
+
+The odd-lot panel compares against TRF odd lots (`offex_odd_vol`,
+`offex_odd_trd`, summed over the Z bins), which is what BJZZ's `oddvol` and
+`oddtrd` count; the panel's own all-venue `odd_vol` is 8x larger and is used
+only for the round-lot denominators.
+
+**Average-price prints are counted as retail, which is the 4% gap.** Identified
+retail volume runs about 4% above the paper's while total volume matches to
+within 1%. BJZZ's logic is that Regulation NMS bars sub-penny limit prices, so a
+sub-penny price on a TRF print means price improvement, and price improvement
+means a retail order. That has two systematic exceptions. The paper handles
+one, the midpoint of an odd-cent spread, by leaving 0.4 <= Z <= 0.6
+unclassified. The other it does not mention: a print whose price is derived
+from several executions rather than one, which lands on an arbitrary fraction
+of a cent for arithmetic reasons that have nothing to do with retail price
+improvement.
+
+`trade_filter_sql()` keeps every trade with `tr_corr = '00'` between 9:30 and
+16:00 and applies no sale-condition filter, so those prints are classified.
+Measured on WRDS over 72 days (the second Tuesday of each month, 2010-2015),
+TAQ sale conditions containing `B` or `W` are **4.91% of classified retail
+volume but only 2.35% of its trades**, so they average 948 shares against
+about 390 for the rest. Excluding them moves every Table I retail row from
++1.1% to +4.3% off the paper to within 1.4%, and lands the two scale-free
+statistics almost exactly:
+
+| | pipeline | excluding B/W | BJZZ |
+|---|---|---|---|
+| mean mrbvol | 44,285 (+4.3%) | 42,097 (-0.9%) | 42,481 |
+| mean mrsvol | 44,106 (+4.0%) | 41,952 (-1.1%) | 42,430 |
+| mean mrbtrd | 112.0 (+1.8%) | 109.4 (-0.5%) | 110 |
+| mean mrstrd | 109.2 (+1.1%) | 106.6 (-1.3%) | 108 |
+| avg retail trade size | 399.6 | 389.1 | 389.5 |
+| retail share of volume | 7.239% | 6.883% | 6.909% |
+
+Because these prints fall just above and just below a round penny with equal
+probability, they inflate buys and sells together. That is why the order
+imbalance matches the paper (`mroibvol` -0.037 vs. -0.038) while the levels do
+not, and why the gap survived dropping `from_cusip` stock-days, dropping size
+decile 1 and excluding odd lots.
+
+Two caveats. The daily share is variable: mean 4.99%, median 4.51%, standard
+deviation 2.19 points, range 1.32% to 11.72% across the 72 days, so the mean
+is pinned to about 4.5-5.5% rather than to a point. And it trends up over the
+sample, which matters for any comparison through time, including the
+retail-share figure and the Task 5 regimes:
+
+| | 2010 | 2011 | 2012 | 2013 | 2014 | 2015 |
+|---|---|---|---|---|---|---|
+| B/W, % of retail volume | 2.63 | 4.64 | 3.96 | 4.91 | 6.48 | 7.38 |
+| B/W, % of retail trades | 0.93 | 1.61 | 1.51 | 2.31 | 3.42 | 4.14 |
+| avg shares per B/W print | 1,460 | 1,243 | 1,195 | 1,037 | 819 | 710 |
+
+**The pipeline keeps these prints.** BJZZ never state which TRF prints they
+keep, so excluding them would be an undocumented deviation from the paper
+rather than a fix to it, and the Z-bin aggregates are built server-side
+without the sale condition, so changing it would need a full TAQ re-pull. The
+measurement above is recorded here instead, so the residual is attributed
+rather than open. In the TAQ consolidated-trade spec `W` is an average-price
+trade and `B` a bunched trade; both are priced off several executions, and the
+`B`-only prints in the sample average 26,167 shares, so neither is retail
+under any reading.
+
+**The paper never defines its regressor's scaling.** Every BJZZ table
+caption calls the regressor a "scaled marketable retail order imbalance"
+measure, but no equation, caption or footnote in the paper says what the
+scaling is, and the paper contains no sentence defining it. Equations (1)-(4)
+define `mroibvol` and `mroibtrd` as `(buy - sell) / (buy + sell)`, which is
+bounded in [-1, 1]; this pipeline regresses that measure on its original
+scale, averaged over the five formation days.
+
+The paper's own numbers show its Table III regressor is not on that scale.
+BJZZ Table I puts the *daily* `mroibvol` quartiles at -0.301 and 0.217, an
+interquartile range of 0.518, and averaging over a week shrinks the range
+further. Table III nonetheless reports an interquartile range of 1.1888 for
+`mroib(w-1)`, which the [-1, 1] measure cannot produce. So some rescaling
+happens between Table I and Table III that the paper does not describe.
+
+The consequence is that raw coefficients are not comparable: ours are about
+4x the paper's, matching the 4.5x ratio of the two interquartile ranges
+(1.1888 vs. our 0.2647). Coefficient x IQR is the comparable quantity, and it
+is what `iqr_ret_diff_pct` reports in `_output/oib_fm_next_week.csv` and
+`oib_fm_subgroups.csv`. t-statistics, R2, the horizon decay and the portfolio
+returns are all scale-free and compare directly.
+
+**The paper states the classification rule on a 0.01-cent grid (open).**
+Section I.B states the rule as intervals: a retail sell if Z is in (0, 0.4), a
+retail buy if Z is in (0.6, 1). That is what the pipeline implements, in
+integer units of 1/10,000 of a cent, and `test_retail_classification.py` holds
+the SQL and the polars code to it.
+
+Section I.D, validating the rule against NASDAQ TRF data, states it
+differently: the algorithm "identifies all subpenny trades with subpenny prices
+between 0.61 and 0.99 cents inclusive as buy trades", and those "between 0.01
+and 0.39" as sells. That enumerates Z on a grid of hundredths of a cent,
+inclusive at both ends, rather than as an open interval.
+
+On a four-decimal price the two statements are the same: {0.01 ... 0.39} is
+exactly 0 < Z < 0.4, and {0.61 ... 0.99} is exactly 0.6 < Z < 1. They stop
+agreeing when a price carries more than four decimals, which TAQ allows and
+which `z_units_expr` is built to handle. A trade at Z = 0.605 or Z = 0.395 sits
+inside the interval the pipeline uses but off the grid Section I.D enumerates,
+so the pipeline classifies it where a literal reading of that sentence would
+not.
+
+This one is **unmeasured**. It biases the same way as the average-price prints,
+in that the pipeline classifies more than the paper, so it is a candidate
+contributor to the residual that is independent of them. Measuring it takes one
+query: TRF volume split by whether `ROUND(price * 1e6) MOD 10000` is a multiple
+of 100. That query is not in the repo.
+
+**What matches.** Against BJZZ Table I, `mroibvol` mean/sd -0.037/0.465 (paper
+-0.038/0.464) and `mroibtrd` -0.031/0.434 (-0.032/0.437), so the imbalance
+measures agree to the third decimal even where the volume levels do not.
+
+Against Tables III-VI (2010-2015, bid-ask returns), next-week `mroibvol`
+t-statistic 18.4 (paper 15.6), interquartile return difference 9.4 bp/week
+(10.9 bp), adjusted R2 3.75% (3.85%). The effect is significant through about 8
+weeks and gone by 10-12, with no reversal, as in Table V. The one-week
+value-weighted long-short return is 0.135% (t 4.0) vs. 0.092% (t 2.7), and
+small-cap alpha 0.44% (0.40%). Our raw coefficients are ~4x the paper's because
+our interquartile range of `mroib(w-1)` is 0.26 vs. their 1.19, and the paper
+never defines the scaling behind that number, as above. Coefficient x IQR is
+the comparable number.
+
+### 4. How the data are built
 
 **Classification** (`retail_classification.py`, BJZZ Section I.B). For a TRF trade
 (TAQ `ex = 'D'`) at price P, let Z = 100 * mod(P, 0.01). It is a retail **sell**
@@ -176,29 +331,9 @@ volatility, log size, log book-to-market), and the coefficient series gets
 Newey-West (5 lags) t-statistics. Long-short portfolios are value-weighted
 quintiles held for 1-12 weeks, with FF3 alphas and Hansen-Hodrick standard
 errors (5k lags). The module docstring lists every definition. The daily
-coefficient and portfolio series are saved, so subperiods need no rerun.
-
-**Known deviation: the paper never defines its scaling.** Every BJZZ table
-caption calls the regressor a "scaled marketable retail order imbalance"
-measure, but no equation, caption or footnote in the paper says what the
-scaling is, and the paper contains no sentence defining it. Equations (1)-(4)
-define `mroibvol` and `mroibtrd` as `(buy - sell) / (buy + sell)`, which is
-bounded in [-1, 1]; this pipeline regresses that measure on its original
-scale, averaged over the five formation days.
-
-The paper's own numbers show its Table III regressor is not on that scale.
-BJZZ Table I puts the *daily* `mroibvol` quartiles at -0.301 and 0.217, an
-interquartile range of 0.518, and averaging over a week shrinks the range
-further. Table III nonetheless reports an interquartile range of 1.1888 for
-`mroib(w-1)`, which the [-1, 1] measure cannot produce. So some rescaling
-happens between Table I and Table III that the paper does not describe.
-
-The consequence is that raw coefficients are not comparable: ours are about
-4x the paper's, matching the 4.5x ratio of the two interquartile ranges
-(1.1888 vs. our 0.2647). Coefficient x IQR is the comparable quantity, and it
-is what `iqr_ret_diff_pct` reports in `_output/oib_fm_next_week.csv` and
-`oib_fm_subgroups.csv`. t-statistics, R2, the horizon decay and the portfolio
-returns are all scale-free and compare directly.
+coefficient and portfolio series are saved, so subperiods need no rerun. The
+regressor is `mroib(w-1)` on its original [-1, 1] scale; the paper's own
+scaling is undefined, so see Section 3 before comparing raw coefficients.
 
 **The update by regime** (`oib_regimes.py`, Task 5). The update period is split
 at two events that bear on the measure: 2019-10-01, when the large brokers went
@@ -245,7 +380,7 @@ the surprise (logit, as in BJZZ Appendix Table AVIII) and the drift. It also
 replicates BJZZ Table XI Panel H, an announcement-day interaction in the
 next-week regression.
 
-### 4. Checks
+### 5. Checks
 
 ```bash
 pytest src                         # unit tests (hand-constructed prints, panel joins)
@@ -311,86 +446,9 @@ trade), and falls on 2020-04-01, when the $1 screen removes the stocks that
 ended March 2020 below $1. The last flag, 0.19% of panel stock-days with no
 CRSP volume to compare against, has not been examined.
 
-Against BJZZ Table I (2010-2015): `mroibvol` mean/sd -0.037/0.465 (paper
--0.038/0.464), `mroibtrd` -0.031/0.434 (-0.032/0.437), and mean retail
-buy/sell volume 44.3k/44.1k shares (42.5k/42.4k). Both summary tables use the
-one sample Table I reports a single N for, stock-days with an identified
-retail trade: 5.08M of the panel's 5.41M, against the paper's 4.63M ("over 4.6
-million"; ~3,590 vs. ~3,000 stocks per day), partly because the CUSIP link
-recovers stocks the WRDS link misses. Identified retail volume runs about 4%
-above the paper's while total volume matches to within 1%; the cause is
-average-price prints, measured below. The odd-lot panel compares against TRF
-odd lots (`offex_odd_vol`, `offex_odd_trd`, summed
-over the Z bins), which is what BJZZ's `oddvol` and `oddtrd` count; the
-panel's own all-venue `odd_vol` is 8x larger and is used only for the
-round-lot denominators.
-
-**Why identified retail volume runs about 4% high: average-price prints.**
-BJZZ's logic is that Regulation NMS bars sub-penny limit prices, so a
-sub-penny price on a TRF print means price improvement, and price improvement
-means a retail order. That has two systematic exceptions. The paper handles
-one, the midpoint of an odd-cent spread, by leaving 0.4 <= Z <= 0.6
-unclassified. The other it does not mention: a print whose price is derived
-from several executions rather than one, which lands on an arbitrary fraction
-of a cent for arithmetic reasons that have nothing to do with retail price
-improvement.
-
-`trade_filter_sql()` keeps every trade with `tr_corr = '00'` between 9:30 and
-16:00 and applies no sale-condition filter, so those prints are classified.
-Measured on WRDS over 72 days (the second Tuesday of each month, 2010-2015),
-TAQ sale conditions containing `B` or `W` are **4.91% of classified retail
-volume but only 2.35% of its trades**, so they average 948 shares against
-about 390 for the rest. Excluding them moves every Table I retail row from
-+1.1% to +4.3% off the paper to within 1.4%, and lands the two scale-free
-statistics almost exactly:
-
-| | pipeline | excluding B/W | BJZZ |
-|---|---|---|---|
-| mean mrbvol | 44,285 (+4.3%) | 42,097 (-0.9%) | 42,481 |
-| mean mrsvol | 44,106 (+4.0%) | 41,952 (-1.1%) | 42,430 |
-| mean mrbtrd | 112.0 (+1.8%) | 109.4 (-0.5%) | 110 |
-| mean mrstrd | 109.2 (+1.1%) | 106.6 (-1.3%) | 108 |
-| avg retail trade size | 399.6 | 389.1 | 389.5 |
-| retail share of volume | 7.239% | 6.883% | 6.909% |
-
-Because these prints fall just above and just below a round penny with equal
-probability, they inflate buys and sells together. That is why the order
-imbalance matches the paper (`mroibvol` -0.037 vs. -0.038) while the levels do
-not, and why the gap survived dropping `from_cusip` stock-days, dropping size
-decile 1 and excluding odd lots.
-
-Two caveats. The daily share is variable: mean 4.99%, median 4.51%, standard
-deviation 2.19 points, range 1.32% to 11.72% across the 72 days, so the mean
-is pinned to about 4.5-5.5% rather than to a point. And it trends up over the
-sample, which matters for any comparison through time, including the
-retail-share figure and the Task 5 regimes:
-
-| | 2010 | 2011 | 2012 | 2013 | 2014 | 2015 |
-|---|---|---|---|---|---|---|
-| B/W, % of retail volume | 2.63 | 4.64 | 3.96 | 4.91 | 6.48 | 7.38 |
-| B/W, % of retail trades | 0.93 | 1.61 | 1.51 | 2.31 | 3.42 | 4.14 |
-| avg shares per B/W print | 1,460 | 1,243 | 1,195 | 1,037 | 819 | 710 |
-
-**The pipeline keeps these prints.** BJZZ never state which TRF prints they
-keep, so excluding them would be an undocumented deviation from the paper
-rather than a fix to it, and the Z-bin aggregates are built server-side
-without the sale condition, so changing it would need a full TAQ re-pull. The
-measurement above is recorded here instead, so the residual is attributed
-rather than open. In the TAQ consolidated-trade spec `W` is an average-price
-trade and `B` a bunched trade; both are priced off several executions, and the
-`B`-only prints in the sample average 26,167 shares, so neither is retail
-under any reading.
-
-Against BJZZ Tables III-VI (2010-2015, bid-ask returns): next-week `mroibvol`
-t-statistic 18.4 (paper 15.6), interquartile return difference 9.4 bp/week
-(10.9 bp), adjusted R2 3.75% (3.85%). The effect is significant through about 8
-weeks and gone by 10-12, with no reversal, as in Table V. The one-week
-value-weighted long-short return is 0.135% (t 4.0) vs. 0.092% (t 2.7), and
-small-cap alpha 0.44% (0.40%). Our raw coefficients are ~4x the paper's because
-our interquartile range of `mroib(w-1)` is 0.26 vs. their 1.19, and the paper
-never defines the scaling behind that number (see "Known deviation: the paper
-never defines its scaling" above). Coefficient x IQR is the comparable
-number.
+These checks compare the panel with CRSP and with its own identities. For how
+the panel's numbers compare with the paper's, and the four known divergences,
+see Section 3.
 
 ## Project template
 

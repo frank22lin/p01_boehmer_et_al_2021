@@ -26,6 +26,7 @@ from build_report import (
     one,
     regime_label,
     regime_table,
+    signing_numbers,
 )
 
 REPORT = Path(__file__).resolve().parent.parent / "reports" / "retail_flow.tex"
@@ -36,8 +37,6 @@ needs_outputs = pytest.mark.skipif(not REPORT_BUILT, reason="needs the built rep
 LATEX_COMMANDS = {"LARGE", "PathToOutput", "IfFileExists"}
 # Outputs that are tables or figures but are written by a task outside the default run.
 OPTIONAL_EXHIBITS = {"validation_official_open.tex"}
-# The extension's figure is in the extension's own document, reports/signing_divergence.tex.
-ELSEWHERE = {"signing_divergence.png"}
 
 
 def test_fmt_rounds_and_writes_a_real_minus_sign():
@@ -110,6 +109,31 @@ def test_earnings_table_puts_the_two_periods_side_by_side():
     assert r"Subsequent drift (days 2--20) & 59.5 (4.34) & 50.7 (3.30) \\" in tex
 
 
+
+def _signing_months(rates_2010, rates_2011, ew_gap=0.05):
+    months = [f"2010-{m:02d}-01" for m in (10, 11)] + [f"2011-{m:02d}-01" for m in (1, 2)]
+    rates = [*rates_2010, *rates_2011]
+    return pd.DataFrame({
+        "month": months, "disagree_rate": rates, "disagree_rate_ew": [r + ew_gap for r in rates],
+        "n_trades_signed": [250_000_000] * 4, "n_days": [3] * 4, "at_midpoint_share": [0.18, 0.18, 0.30, 0.34],
+    })
+
+
+def test_signing_numbers_use_annual_means_and_the_year_the_barber_level_is_passed():
+    n = signing_numbers(_signing_months([0.07, 0.09], [0.29, 0.33]))
+    assert (n["SignFirstYear"], n["SignLastYear"]) == ("2010", "2011")
+    assert (n["SignRateFirst"], n["SignRateLast"]) == ("8.0", "31.0")  # annual means, not single months
+    assert (n["SignMidpointFirst"], n["SignMidpointLast"]) == ("18", "32")
+    assert (n["SignSessions"], n["SignTradesBillions"]) == ("12", "1.0")
+    assert n["SignEwGapPp"] == "5.0"
+    assert (n["SignImpliedBjzz"], n["SignImpliedBarber"]) == ("7", "30")
+    assert n["SignCrossYear"] == "2011"  # 2011 averages 31%, above the 30.2% Barber et al. imply
+
+
+def test_signing_numbers_stop_if_the_series_never_passes_the_barber_level():
+    with pytest.raises(ValueError, match="never passes"):
+        signing_numbers(_signing_months([0.07, 0.09], [0.20, 0.25]))
+
 @needs_outputs
 def test_report_uses_every_number_and_defines_every_number_it_uses():
     defined = set(re.findall(r"\\newcommand\{\\([A-Za-z]+)\}", (OUTPUT_DIR / NUMBERS_FILE).read_text()))
@@ -123,7 +147,7 @@ def test_report_includes_every_table_and_figure_the_pipeline_writes():
     report = REPORT.read_text()
     own = {NUMBERS_FILE, *TABLE_FILES.values()}
     exhibits = [p.name for p in sorted(OUTPUT_DIR.glob("*.tex")) + sorted(OUTPUT_DIR.glob("*.png"))]
-    missing = [name for name in exhibits if name not in own | OPTIONAL_EXHIBITS | ELSEWHERE
+    missing = [name for name in exhibits if name not in own | OPTIONAL_EXHIBITS
                and name not in report and name.removesuffix(".tex") not in report]
     assert missing == []
     for name in own:

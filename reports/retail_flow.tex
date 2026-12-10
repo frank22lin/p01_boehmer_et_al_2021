@@ -97,7 +97,7 @@ Heavier buying in the five days before a release predicted a greater chance of a
 
 \tnote{Entries are cumulative basis points for the top quintile minus the bottom quintile, before costs. Parentheses give t-statistics. The announcement-window sorts cover \EaEventsPaper{} events in \PaperPeriod{} and \EaEventsAfter{} in \AfterPeriod{}.}
 
-The two-session spread fell from \EaSpreadPaper{} basis points to \EaSpreadAfter{}. Only the first estimate is distinguishable from zero, and we have no direct test of the change. The drift over days 2--20 was more consistent. The high-buying group outperformed by about half a percentage point in both samples.\par
+The two-session spread fell from \EaSpreadPaper{} basis points to \EaSpreadAfter{}. Only the first estimate is distinguishable from zero, and we have no direct test of the change. The drift over days 2--20 was more consistent. The high-buying group outperformed by \EaDriftPaper{} basis points in \PaperPeriod{} and \EaDriftAfter{} in \AfterPeriod{}.\par
 
 \subhead{What the Tick Size Pilot reveals}
 
@@ -105,9 +105,15 @@ The Tick Size Pilot changed the price increments available for a set of stocks. 
 
 The control group's classified share rose from \PilotControlPre\% to \PilotControlDuring\%. Relative to that change, the nickel-quote group fell \PilotGOneFall{} percentage points. The two groups also subject to nickel trading rules fell \PilotGTwoFall{} and \PilotGThreeFall{} points. For example, a retail fill at exactly half a cent goes unsigned. Different execution prices can make household trading harder to see. The pilot's effect on return predictability remains open.\par
 
+\subhead{Extension: when did the signing rule stop working?}
+
+BJZZ validated the sub-penny rule against proprietary data for October 2010 and found that it signed \SignAccBjzz\% of trades correctly. Barber et al. (2024) put the same rule at \SignAccBarber\%, against \SignAccMidpoint\% for signing on the NBBO midpoint. Each paper validates at a single moment, so neither says when the rule decayed. We date it from public data: on the second, third and fourth Tuesday of each month we sign every off-exchange print twice, by the sub-penny rule and by the prevailing NBBO midpoint, and count the share of trades the two sign oppositely among those both rules sign. The sample covers \SignSessions{} sessions and \SignTradesBillions{} billion signed trades.\par
+
+Averaged over each year, disagreement rose from \SignRateFirst\% in \SignFirstYear{} to \SignRateLast\% in \SignLastYear{} (Figure~\ref{fig:signing}). If the two rules erred independently, the papers' accuracies would imply disagreement of \SignImpliedBjzz\% (BJZZ) and \SignImpliedBarber\% (Barber et al.). The series starts near the first level and its annual average first passes the second in \SignCrossYear. The two accuracy figures a decade apart are consistent with a gradual drift rather than a break at a single reform. The share of off-exchange prints executed exactly at the midpoint, which carry no sub-penny signal, went from \SignMidpointFirst\% in \SignFirstYear{} to \SignMidpointLast\% in \SignLastYear. Weighting stock-days equally instead of by trade count raises the disagreement rate by \SignEwGapPp{} percentage points on average, so the rule fails most in thinly traded stocks.\par
+
 \subhead{Interpretation}
 
-Through 2025, retail imbalance still predicted small-stock returns and post-earnings drift. The measurement has limits. Regular-hours TAQ volume exceeded CRSP full-day volume by over 2\% on \TaqAboveCrspPct\% of stock-days. In a test with known retail orders, Barber et al. (2024) found that the rule identified only 35\% of their trades. The evidence is stronger on what the pattern predicts than on who placed each order.\par
+Through 2025, retail imbalance still predicted small-stock returns and post-earnings drift. The measurement has limits. Regular-hours TAQ volume exceeded CRSP full-day volume by over \TaqExcessPct\% on \TaqAboveCrspPct\% of stock-days. In a test with known retail orders, Barber et al. (2024) found that the rule identified only 35\% of their trades. The evidence is stronger on what the pattern predicts than on who placed each order.\par
 
 {\footnotesize Boehmer, E., C. M. Jones, X. Zhang, and X. Zhang. 2021. ``Tracking Retail Investor Activity.'' Journal of Finance 76, 2249--2305. \href{https://doi.org/10.1111/jofi.13033}{DOI}.\par}
 
@@ -127,9 +133,9 @@ The descriptive statistics match the paper. Across the volumes and trade counts 
 
 \subhead{What did not}
 
-Three differences from the paper remain. The paper does not say how it scales the weekly imbalance: its interquartile range is \SignalIqrBJZZ{} and ours is \SignalIqr{}, so our raw coefficients are \CoefRatio{} times the paper's and only the interquartile return difference can be compared. With CRSP returns in place of bid--ask midpoint returns that difference is \IqrBpCrsp{} basis points against the paper's \IqrBpCrspBJZZ{}, about a third lower, and we have not found why. Our sample has \StockDaysGapPct\% more stock-days than the paper's, because our link from TAQ to CRSP keeps stocks the standard link misses.\par
+Three differences from the paper remain. The paper does not say how it scales the weekly imbalance: its interquartile range is \SignalIqrBJZZ{} and ours is \SignalIqr{}, so our raw coefficients are \CoefRatio{} times the paper's and only the interquartile return difference can be compared. With CRSP returns in place of bid--ask midpoint returns that difference is \IqrBpCrsp{} basis points against the paper's \IqrBpCrspBJZZ{}, \IqrCrspGapPct\% lower, and we have not found why. Our sample has \StockDaysGapPct\% more stock-days than the paper's, because our link from TAQ to CRSP keeps stocks the standard link misses.\par
 
-One problem is in our own data. TAQ volume is above CRSP volume by more than 2\% on \TaqAboveCrspPct\% of stock-days, where the tolerance we set was 2\% of stock-days. The cause is the trade pull: it counts the official opening print as a trade and uses the full-day window on days when the market closes early. The checks are in Table~\ref{tab:validation_checks} and the pattern over time is in Figure~\ref{fig:validation}. Fixing it needs the TAQ pull to be run again, which takes most of a day.\par
+One problem is in our own data. TAQ volume is above CRSP volume by more than \TaqExcessPct\% on \TaqAboveCrspPct\% of stock-days, where the tolerance we set was \TaqAboveTolPct\% of stock-days. The cause is the trade pull: it counts the official opening print as a trade and uses the full-day window on days when the market closes early. The checks are in Table~\ref{tab:validation_checks} and the pattern over time is in Figure~\ref{fig:validation}. Fixing it needs the TAQ pull to be run again, which takes most of a day.\par
 
 \clearpage
 
@@ -202,9 +208,16 @@ One problem is in our own data. TAQ volume is above CRSP volume by more than 2\%
 
 \subhead{The two tests of the measure}
 
-\exhibitfigure[.7]{weekly_panel.png}{Summing the five daily imbalances gives a range close to the paper's, and pooling shares over the week changes about a quarter of the stocks in each extreme quintile.}
+\exhibitfigure[.7]{weekly_panel.png}{Summing the five daily imbalances gives a range close to the paper's, and in \PaperPeriod{} pooling shares over the week replaces \WeeklyLongReplaced\% of the stocks in the long quintile and \WeeklyShortReplaced\% in the short quintile.}
 
 \exhibitfigure[.8]{tick_pilot_panel_monthly.png}{The share of off-exchange volume the rule can sign fell in all three Tick Size Pilot groups while the pilot ran and recovered when it ended. C is the control group; G1 to G3 are the test groups.}
+
+\subhead{Extension}
+
+\begin{figure}\centering
+\includegraphics[width=.8\linewidth]{\PathToOutput/signing_divergence.png}
+\caption{The sub-penny rule and the NBBO midpoint sign off-exchange trades oppositely far more often than at the start of the sample. The rise is gradual, which is consistent with a measure that decayed steadily rather than one broken by a single market reform. Dotted lines are the disagreement each paper's reported accuracy would imply.}\label{fig:signing}
+\end{figure}
 
 \subhead{Data validation}
 

@@ -23,6 +23,13 @@ from pathlib import Path
 import pandas as pd
 
 from settings import config
+from signing_divergence import (
+    BARBER_BJZZ_ACCURACY,
+    BJZZ_ACCURACY_2010,
+    MIDPOINT_ACCURACY,
+    implied_disagreement,
+)
+from validate_panel import EXCESS, TOLERANCES
 
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))
 
@@ -44,6 +51,7 @@ SOURCES = {
     "weekly": "weekly_panel_ranks.csv",
     "pilot_periods": "tick_pilot_panel_periods.csv",
     "pilot_links": "tick_pilot_panel_links.csv",
+    "signing": "signing_divergence_monthly.csv",
 }
 NUMBERS_FILE = "report_numbers.tex"
 TABLE_FILES = {
@@ -119,6 +127,7 @@ def report_numbers(tables: dict) -> dict[str, str]:
     n["IqrBpAfter"] = fmt(100 * one(week, period=after, oib=OIB, ret="mid")["iqr_ret_diff_pct"])
     n["IqrBpCrsp"] = fmt(100 * crsp["iqr_ret_diff_pct"])
     n["IqrBpCrspBJZZ"] = fmt(100 * crsp["BJZZ iqr_ret_diff_pct"])
+    n["IqrCrspGapPct"] = fmt(100 * (1 - crsp["iqr_ret_diff_pct"] / crsp["BJZZ iqr_ret_diff_pct"]), 0)
     n["NextWeekT"] = fmt(mid["oib_t"])
     n["NextWeekTBJZZ"] = fmt(mid["BJZZ t"])
     n["CoefRatio"] = fmt(mid["oib_coef"] / mid["BJZZ coef"])
@@ -191,6 +200,7 @@ def report_numbers(tables: dict) -> dict[str, str]:
         day01 = one(sorts, period=period, oib=OIB, car="car_0_1")
         n[f"EaEvents{name}"] = fmt(day01["events"], 0)
         n[f"EaSpread{name}"] = fmt(100 * day01["Q5-Q1"])
+        n[f"EaDrift{name}"] = fmt(100 * one(sorts, period=period, oib=OIB, car="car_2_20")["Q5-Q1"], 0)
 
     # Tick Size Pilot.
     links = tables["pilot_links"]
@@ -202,12 +212,48 @@ def report_numbers(tables: dict) -> dict[str, str]:
     for name, group in (("PilotGOneFall", "G1"), ("PilotGTwoFall", "G2"), ("PilotGThreeFall", "G3")):
         n[name] = fmt(-one(pilot, period="during", group=group)["change_minus_control_pp"], 2)
 
+    # Extension: when the sub-penny rule and the NBBO midpoint began to disagree.
+    n.update(signing_numbers(tables["signing"]))
+
     # Data validation.
     checks = tables["validation"].set_index("check")["value"]
     n["TaqAboveCrspPct"] = fmt(100 * checks["taq_above_crsp_share"])
+    # The check's definition and tolerance come from validate_panel, not from the table.
+    n["TaqExcessPct"] = fmt(100 * EXCESS, 0)
+    n["TaqAboveTolPct"] = fmt(100 * TOLERANCES["taq_above_crsp_share"].hi, 0)
     n["TaqCrspMedianMinPct"] = fmt(100 * checks["taq_crsp_median_min"], 0)
     n["TaqCrspMedianMaxPct"] = fmt(100 * checks["taq_crsp_median_max"], 0)
     return n
+
+
+def signing_numbers(monthly: pd.DataFrame) -> dict[str, str]:
+    """Numbers the extension section quotes, from the monthly signing-divergence series."""
+    monthly = monthly.assign(month=pd.to_datetime(monthly["month"])).sort_values("month")
+    # Annual means: three sampled days a month make single months noisy.
+    annual = monthly.groupby(monthly["month"].dt.year)[["disagree_rate", "at_midpoint_share"]].mean()
+    first, last = annual.iloc[0], annual.iloc[-1]
+    implied_barber = implied_disagreement(BARBER_BJZZ_ACCURACY)
+    crossed = annual[annual["disagree_rate"] > implied_barber]
+    if crossed.empty:
+        raise ValueError("the disagreement rate never passes the level Barber et al.'s accuracy implies; "
+                         "the extension section's text no longer holds")
+    return {
+        "SignFirstYear": str(annual.index[0]),
+        "SignLastYear": str(annual.index[-1]),
+        "SignRateFirst": fmt(100 * first["disagree_rate"]),
+        "SignRateLast": fmt(100 * last["disagree_rate"]),
+        "SignSessions": fmt(monthly["n_days"].sum(), 0),
+        "SignTradesBillions": fmt(monthly["n_trades_signed"].sum() / 1e9, 1),
+        "SignMidpointFirst": fmt(100 * first["at_midpoint_share"], 0),
+        "SignMidpointLast": fmt(100 * last["at_midpoint_share"], 0),
+        "SignEwGapPp": fmt(100 * (monthly["disagree_rate_ew"] - monthly["disagree_rate"]).mean()),
+        "SignAccBjzz": fmt(100 * BJZZ_ACCURACY_2010, 0),
+        "SignAccBarber": fmt(100 * BARBER_BJZZ_ACCURACY, 0),
+        "SignAccMidpoint": fmt(100 * MIDPOINT_ACCURACY, 0),
+        "SignImpliedBjzz": fmt(100 * implied_disagreement(BJZZ_ACCURACY_2010), 0),
+        "SignImpliedBarber": fmt(100 * implied_barber, 0),
+        "SignCrossYear": str(crossed.index.min()),
+    }
 
 
 def tabular(header: list[str], rows: list[list[str]]) -> str:

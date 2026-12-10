@@ -47,8 +47,8 @@ from settings import config
 from wrds_utils import as_date, connect, is_complete, mark_complete
 
 DATA_DIR = Path(config("DATA_DIR"))
-START_DATE = as_date(config("START_DATE"))  # .env may give a string
-END_DATE = as_date(config("END_DATE"))  # .env may give a string
+START_DATE = as_date(config("START_DATE"))
+END_DATE = as_date(config("END_DATE"))
 N_WORKERS = int(config("TAQ_N_WORKERS"))
 
 TAQ_DIR = DATA_DIR / "taq_retail"

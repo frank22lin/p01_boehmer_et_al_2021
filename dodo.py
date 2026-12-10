@@ -269,6 +269,30 @@ def task_oib_predictability():
     }
 
 
+def task_oib_earnings():
+    """Task 4: retail order imbalance around earnings announcements"""
+    return {
+        "actions": ["python ./src/oib_earnings.py"],
+        "targets": [
+            OUTPUT_DIR / f
+            for f in [
+                "ea_sample.csv",
+                "ea_event_time.png",
+                "ea_car_sorts.tex",
+                "ea_regressions.tex",
+                "ea_fm_eventday.tex",
+            ]
+        ],
+        "file_dep": ["./src/oib_earnings.py", "./src/oib_predictability.py", "./src/oib_descriptives.py",
+                     "./src/retail_share_exhibits.py", "./src/settings.py", DATA_DIR / "retail_panel" / "_complete",
+                     DATA_DIR / "crsp_daily" / "_complete", DATA_DIR / "ibes_actuals.parquet",
+                     DATA_DIR / "ibes_consensus.parquet", DATA_DIR / "ibes_link.parquet",
+                     DATA_DIR / "comp_fundq.parquet", DATA_DIR / "comp_funda.parquet",
+                     DATA_DIR / "ccm_link.parquet", DATA_DIR / "ff_factors_daily.parquet"],
+        "clean": True,
+    }
+
+
 ##########################################################
 ## Cookiecutter template examples (replaced in the write-up)
 ##########################################################

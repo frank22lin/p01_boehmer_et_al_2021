@@ -393,6 +393,27 @@ pytest src                         # unit tests (hand-constructed prints, panel 
 RUN_WRDS_TESTS=1 pytest src        # + server-side SQL vs. Python on real TAQ trades
 ```
 
+**Replication against the paper** (`test_replication.py`). With the exhibits on
+disk, `pytest src` also compares the 2010-2015 results with the numbers the
+paper prints. The tolerances are constants at the top of that file, one per
+kind of statistic. They were written down after the replication was built.
+
+| Paper table | What is compared | Tolerance | Largest gap |
+|---|---|---|---|
+| I | Means and standard deviations of volumes and trade counts | 5% | 4.2% |
+| I | Medians and quartiles of volumes and trade counts | 10%, or one unit | 6.9% |
+| I | Order imbalance: means and standard deviations; quartiles | 0.01; 0.02 | 0.006; 0.011 |
+| I | Number of stock-days | 15% | 10.9% |
+| III | Weekly return difference for an interquartile move, bid-ask returns | 25% | 14% |
+| V | k-week coefficient as a fraction of the one-week coefficient | 0.15 | 0.10 |
+| VI | Long-short returns and alphas, 7 horizons | 3 of our standard errors | 2.3 |
+
+Tables III, IV and VI are also held to the paper's signs, significance and
+ordering across size and price terciles. One comparison misses and is marked as
+an expected failure, not given a wider tolerance: with CRSP returns the
+Table III return difference is about a third below the paper's (0.074% against
+0.114% a week for `mroibvol`).
+
 **Data validation** (`validate_panel.py`, `doit validate_panel`). The unit tests
 check the code on inputs we built. Validation checks the panel against things
 the pipeline did not produce. It runs right after the panel is built and exits

@@ -60,14 +60,15 @@ SUMMARY_VARS = {
     "retail_share": "Retail volume share",
 }
 
-# BJZZ Table I, for side-by-side comparison (means and std. devs.)
+# BJZZ Table I, for side-by-side comparison (means and std. devs.), as printed.
+# Table I reports a standard deviation for every row, so none is left out here.
 BJZZ_TABLE_I = {
-    "vol": (1_230_000, 6_850_000),
-    "trd": (5_917, None),
-    "mrbvol": (42_481, None),
-    "mrsvol": (42_430, None),
-    "mrbtrd": (110, None),
-    "mrstrd": (108, None),
+    "vol": (1_229_004, 6_849_849),
+    "trd": (5_917, 13_909),
+    "mrbvol": (42_481, 280_474),
+    "mrsvol": (42_430, 264_704),
+    "mrbtrd": (110, 410),
+    "mrstrd": (108, 355),
     "mroibvol": (-0.038, 0.464),
     "mroibtrd": (-0.032, 0.437),
 }

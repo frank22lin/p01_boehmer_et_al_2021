@@ -22,8 +22,10 @@ DOIT_CONFIG = {
     "dep_file": "./.doit-db.sqlite",
     # `doit` with no arguments runs the data pipeline and tests only; the
     # template's example notebook, LaTeX and chartbook tasks run by name.
+    # oib_predictability is reached through oib_regimes' file_dep, but oib_earnings
+    # is a leaf: leaving it out here means a plain `doit` never builds Task 4.
     "default_tasks": ["config", "pull", "cusip_link", "retail_panel", "validate_panel", "retail_share_exhibits",
-                      "oib_descriptives", "oib_regimes", "run_pytest"],
+                      "oib_descriptives", "oib_predictability", "oib_regimes", "oib_earnings", "run_pytest"],
 }
 
 

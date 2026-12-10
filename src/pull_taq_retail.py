@@ -44,7 +44,7 @@ import wrds
 
 from retail_classification import AGG_COLUMNS, daily_aggregation_sql, widen_bins
 from settings import config
-from wrds_utils import as_date, connect, mark_complete
+from wrds_utils import as_date, connect, is_complete, mark_complete
 
 DATA_DIR = Path(config("DATA_DIR"))
 START_DATE = as_date(config("START_DATE"))  # .env may give a string
@@ -143,10 +143,29 @@ def pull_one_day(day: str, out_dir: Path = TAQ_DIR, symbols=None, retries: int =
     raise RuntimeError(f"giving up on {day}")
 
 
+def saved_days_complete(out_dir, start, end) -> bool:
+    """True if ``out_dir`` is marked complete for [start, end] and every saved day in it is current.
+
+    Which days should exist is only known from WRDS, so the ``_complete`` marker
+    is what says none is missing. With it, a folder copied in from a teammate
+    needs no WRDS login. A day saved in an old format makes this False, and the
+    pull then refetches it.
+    """
+    out_dir = Path(out_dir)
+    if not is_complete(out_dir, start, end):
+        return False
+    lo, hi = as_date(start).strftime("%Y%m%d"), as_date(end).strftime("%Y%m%d")
+    files = [f for f in out_dir.glob("*/*.parquet") if lo <= f.stem <= hi]
+    return bool(files) and all(is_current(f) for f in files)
+
+
 def pull_taq_retail(start=START_DATE, end=END_DATE, out_dir=TAQ_DIR, symbols=None,
                     workers=N_WORKERS, overwrite=False):
     """Pull every missing day in [start, end] in parallel."""
     out_dir = Path(out_dir)
+    if not overwrite and symbols is None and saved_days_complete(out_dir, start, end):
+        log.info("%s is complete for %s..%s and every saved day is current: nothing to pull", out_dir, start, end)
+        return []
     days = list_taq_days(start, end)
     todo = [d for d in days if overwrite or not is_current(day_path(d, out_dir))]
     log.info("%d TAQ days in range, %d to pull, %d workers", len(days), len(todo), workers)

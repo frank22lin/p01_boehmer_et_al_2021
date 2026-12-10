@@ -58,6 +58,21 @@ def mark_complete(out_dir, start, end) -> bool:
     return full
 
 
+def is_complete(out_dir, start, end) -> bool:
+    """True if ``out_dir/_complete`` (written by :func:`mark_complete`) covers [start, end].
+
+    This is the pull's own record of what is on disk. doit reads it to decide
+    whether a pull is up to date, so data copied in from another machine counts
+    as pulled. A missing or unreadable marker is not complete.
+    """
+    marker = Path(out_dir, "_complete")
+    try:
+        lo, hi = marker.read_text().strip().split("..")
+        return as_date(lo) <= as_date(start) and as_date(hi) >= as_date(end)
+    except (OSError, ValueError):
+        return False
+
+
 def write_parquet_atomic(df, path) -> None:
     """Write a polars DataFrame to ``path`` via a temp file, so an interrupted
     write never leaves a truncated parquet behind. Creates parent folders."""

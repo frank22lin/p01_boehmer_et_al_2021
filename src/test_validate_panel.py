@@ -24,11 +24,15 @@ from validate_panel import (
     checks_table,
     coverage_by_day,
     coverage_values,
+    early_close_days,
+    excess_concentration,
     failed_stops,
     filter_shares,
     identity_violations,
     panel_values,
+    volume_by_size,
     volume_by_year,
+    volume_finding,
 )
 
 D1, D2, D3 = date(2015, 1, 5), date(2015, 1, 6), date(2016, 1, 4)
@@ -40,7 +44,7 @@ def _panel(rows: list[dict]) -> pl.DataFrame:
     Each has 1,000 shares in total, 400 off exchange (100 on the round penny,
     120 retail sells in bin s1, 180 retail buys in bin b1).
     """
-    base = {"vol": 1000, "vol_crsp": 1100.0, "odd_vol": 50, "offex_vol": 400, "offex_trd": 4,
+    base = {"size_decile": 5, "vol": 1000, "vol_crsp": 1100.0, "odd_vol": 50, "offex_vol": 400, "offex_trd": 4,
             "subpenny_vol": 300, "mrbvol": 180, "mrsvol": 120, "mroibvol": 0.2, "mroibtrd": 0.0,
             "retail_share": 0.3}
     bins = {f"{b}_{m}": 0 for b in BIN_NAMES for m in ("vol", "trd")}
@@ -91,6 +95,42 @@ def test_volume_reconciliation_by_year():
     assert y15["share_above"] == pytest.approx(1 / 3)
     assert t.row(1, named=True)["share_above"] == 0.0
     assert t.row(2, named=True)["stock_days"] == 4
+
+
+def test_early_close_days_are_the_half_sessions():
+    early = early_close_days(date(2019, 1, 1), date(2019, 12, 31))
+    assert early == [date(2019, 7, 3), date(2019, 11, 29), date(2019, 12, 24)]
+
+
+def _by_size() -> pl.DataFrame:
+    """Decile 1: two of four stock-days above. Decile 5: none of four. One early-close stock-day, above."""
+    half_day = date(2015, 11, 27)
+    rows = [{"permno": i, "date": D1, "size_decile": 1, "vol": v, "vol_crsp": 1000.0}
+            for i, v in enumerate([1100, 1200, 900, 950])]
+    rows += [{"permno": 10 + i, "date": D1, "size_decile": 5, "vol": 900, "vol_crsp": 1000.0} for i in range(4)]
+    rows += [{"permno": 20, "date": half_day, "size_decile": 5, "vol": 1500, "vol_crsp": 1000.0}]
+    return volume_by_size(_panel(rows).lazy(), early=[half_day])
+
+
+def test_volume_by_size_separates_early_close_days_from_the_deciles():
+    t = _by_size()
+    rows = {r["group"]: r for r in t.iter_rows(named=True)}
+    assert list(rows) == ["Size decile 1 (smallest)", "Size decile 5", "Early-close days, all sizes", "All"]
+    assert rows["Size decile 1 (smallest)"]["share_above"] == 0.5
+    assert rows["Size decile 5"]["stock_days"] == 4 and rows["Size decile 5"]["n_above"] == 0  # half day left out
+    assert rows["Early-close days, all sizes"]["n_above"] == 1
+    assert rows["All"]["stock_days"] == 9 and rows["All"]["n_above"] == 3
+    c = excess_concentration(t)
+    assert c["smallest_or_early"] == 1.0 and c["elsewhere"] == 0.0
+
+
+def test_volume_finding_names_the_cause_only_when_the_flag_is_outside_tolerance():
+    values = {name: (tol.lo if tol.lo is not None else tol.hi) for name, tol in TOLERANCES.items()}
+    inside = volume_finding(_by_size(), checks_table(values))
+    assert "within the tolerance" in inside and "official-open" not in inside
+    values["taq_above_crsp_share"] = 3 / 9
+    outside = volume_finding(_by_size(), checks_table(values))
+    assert "33.33" in outside and "above the 2" in outside and "official-open" in outside
 
 
 def _crsp(rows: list[tuple[int, date]]) -> pl.LazyFrame:

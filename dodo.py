@@ -216,6 +216,7 @@ def task_validate_panel():
             for f in [
                 "validation_checks.tex",
                 "validation_volume_by_year.tex",
+                "validation_volume_by_size.tex",
                 "validation_attrition.tex",
                 "validation_volume_coverage.png",
                 "validation_volume_coverage_caption.tex",
@@ -224,6 +225,18 @@ def task_validate_panel():
         "file_dep": ["./src/validate_panel.py", "./src/retail_classification.py", "./src/retail_share_exhibits.py",
                      "./src/oib_descriptives.py", "./src/settings.py", DATA_DIR / "retail_panel" / "_complete",
                      DATA_DIR / "crsp_daily" / "_complete", OUTPUT_DIR / "panel_attrition.csv"],
+        "clean": True,
+    }
+
+
+def task_check_official_open():
+    """Validation diagnostic (needs WRDS, ~2 min): do official-open records explain TAQ volume above CRSP?"""
+    # Not in default_tasks: it queries WRDS for eight sample days. Run it by name.
+    return {
+        "actions": ["python ./src/check_official_open.py"],
+        "targets": [OUTPUT_DIR / "validation_official_open.tex"],
+        "file_dep": ["./src/check_official_open.py", "./src/validate_panel.py", "./src/retail_classification.py",
+                     DATA_DIR / "retail_panel" / "_complete", DATA_DIR / "taq_retail" / "_complete"],
         "clean": True,
     }
 
